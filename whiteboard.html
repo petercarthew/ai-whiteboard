@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Whiteboard</title>
+  <link rel="stylesheet" href="whiteboard.css">
+  <!-- Google Identity Services — only used when STORAGE_PROVIDER !== 'none' -->
+  <script src="https://accounts.google.com/gsi/client" async></script>
+</head>
+<body>
+
+<div id="toolbar">
+  <button class="tool-btn active" id="pen-btn" onclick="setTool('pen')">Pen</button>
+  <button class="tool-btn" id="eraser-btn" onclick="setTool('eraser')">Eraser</button>
+
+  <div class="separator"></div>
+
+  <button class="tool-btn" id="undo-btn" onclick="undo()" disabled>Undo</button>
+  <button class="tool-btn" id="redo-btn" onclick="redo()" disabled>Redo</button>
+
+  <div class="separator"></div>
+
+  <label>
+    Size:
+    <input type="range" id="size-slider" min="1" max="20" value="4" oninput="updateSize(this.value)">
+    <span id="size-display">4</span>
+  </label>
+
+  <div class="separator"></div>
+
+  <button id="snap-btn" onclick="snapDrawing()">Snap</button>
+
+  <div class="separator"></div>
+
+  <button id="prompt-btn" onclick="openPromptModal()">Prompt</button>
+  <span id="mode-label">Mode: General</span>
+  <span id="guidelines-label" class="guidelines-label-inactive"
+        title="Click to open style learning settings"
+        onclick="openModalToLearning()">Learning: off</span>
+
+  <!-- flex spacer pushes auth + clear to the right -->
+  <div class="spacer"></div>
+
+  <!-- Auth area: hidden when STORAGE_PROVIDER === 'none' -->
+  <div id="auth-area" style="display:none">
+    <button id="login-btn" class="tool-btn" onclick="handleLogin()">Sign in</button>
+    <div id="user-info">
+      <button id="files-btn" onclick="openFilesPanel()">Files</button>
+      <span id="sketch-name-display" title="Click to rename" onclick="renameCurrentSketch()">Untitled</span>
+      <button id="save-btn" onclick="handleSave()">Save</button>
+      <span id="save-status"></span>
+      <div class="separator"></div>
+      <span id="storage-label"></span>
+      <img id="user-avatar" width="26" height="26" alt="">
+      <span id="user-name"></span>
+      <button id="logout-btn" class="tool-btn" onclick="handleLogout()">Sign out</button>
+    </div>
+  </div>
+
+  <div class="separator" id="auth-sep" style="display:none"></div>
+
+  <button id="clear-btn" onclick="clearCanvas()">Clear</button>
+</div>
+
+<!-- Files modal -->
+<div id="files-modal">
+  <div id="files-panel">
+    <div id="files-header">
+      <h3>My Sketches</h3>
+      <button id="new-sketch-btn" onclick="newSketch()">+ New</button>
+      <button id="files-close-btn" onclick="closeFilesPanel()">✕</button>
+    </div>
+    <div id="files-list"></div>
+  </div>
+</div>
+
+<!-- Prompt settings modal -->
+<div id="prompt-modal">
+  <div id="prompt-panel">
+    <div id="prompt-header">
+      <h3>Snap Mode</h3>
+      <button id="prompt-close-btn" onclick="closePromptModal()">✕</button>
+    </div>
+    <div id="preset-list"></div>
+    <div id="custom-area">
+      <label for="custom-prompt-input">Custom prompt addition</label>
+      <textarea id="custom-prompt-input" placeholder="Describe how you want Claude to interpret your sketch — this text is appended to the base prompt."></textarea>
+    </div>
+    <!-- Style Learning section -->
+    <div id="learning-area">
+      <div id="learning-header" onclick="toggleLearningSection()">
+        <span class="learning-header-title">Style Learning</span>
+        <span id="learning-chevron">▶</span>
+      </div>
+      <div id="learning-body">
+
+        <!-- How does this work? disclosure -->
+        <div id="learning-howto">
+          <div id="learning-howto-toggle" onclick="toggleLearningHowto()">
+            <span class="howto-icon">?</span>
+            <span>How does this work?</span>
+          </div>
+          <div id="learning-howto-body">
+            <a class="howto-close" onclick="toggleLearningHowto()">Close</a>
+            Every time you type an instruction and press Snap, the whiteboard can learn from it.
+            In Shared mode, your instructions join a pool from all users. Claude periodically reads
+            the full pool and writes a short paragraph describing recurring preferences — things like
+            preferred line thickness, diagram size, or layout style. This paragraph is automatically
+            added to the start of every Snap prompt, nudging Claude's output toward what users tend
+            to prefer. In Manual mode, you write this paragraph yourself. In Off mode, no such
+            paragraph is added.
+          </div>
+        </div>
+
+        <!-- Strategy selector tiles -->
+        <div id="strategy-tiles">
+          <div class="strategy-tile" data-strategy="shared" onclick="selectLearningStrategy('shared')">
+            <span class="strategy-tile-title">Shared Learning</span>
+            <span class="strategy-tile-desc">Claude analyses instructions from all users and builds shared style guidelines. Gets smarter with use.</span>
+          </div>
+          <div class="strategy-tile" data-strategy="manual" onclick="selectLearningStrategy('manual')">
+            <span class="strategy-tile-title">Manual Guidelines</span>
+            <span class="strategy-tile-desc">You write your own style instructions that are applied to every Snap. Full control, no AI analysis.</span>
+          </div>
+          <div class="strategy-tile" data-strategy="off" onclick="selectLearningStrategy('off')">
+            <span class="strategy-tile-title">Off</span>
+            <span class="strategy-tile-desc">No style guidelines are applied. Claude uses only the subject preset and your instruction.</span>
+          </div>
+        </div>
+
+        <!-- Shared strategy controls -->
+        <div id="learning-shared-controls">
+          <div class="api-field">
+            <label class="api-label" for="shared-guidelines-display">Current shared guidelines</label>
+            <textarea id="shared-guidelines-display" class="api-input learning-textarea" readonly
+                      placeholder="No shared guidelines generated yet. Guidelines are built automatically as users submit instructions."></textarea>
+          </div>
+          <div id="learning-stats">
+            <span class="learning-stat" id="learning-stat-count">No data yet</span>
+            <span class="learning-stat" id="learning-stat-updated"></span>
+          </div>
+          <button type="button" id="learning-refresh-btn" class="api-test-btn"
+                  onclick="refreshSharedGuidelines()">Refresh</button>
+          <div class="contribute-row">
+            <div class="contribute-label-wrap">
+              <span class="api-label">Contribute to shared learning</span>
+              <p class="api-note">When on, your typed instructions are anonymously added to the shared pool used to generate guidelines.</p>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="contribute-toggle">
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Manual strategy controls -->
+        <div id="learning-manual-controls">
+          <div class="api-field">
+            <label class="api-label" for="manual-guidelines-input">Your style guidelines</label>
+            <textarea id="manual-guidelines-input" class="api-input learning-textarea"
+                      placeholder="e.g. Always use thick lines. Keep diagrams compact. Use serif fonts for labels."
+                      oninput="_onManualGuidelinesInput()"></textarea>
+            <div class="manual-footer">
+              <span id="manual-char-count">0 characters</span>
+              <button type="button" class="api-test-btn" onclick="clearManualGuidelines()">Clear</button>
+            </div>
+            <p class="api-note">These instructions are prepended to every Snap prompt exactly as written. Be specific and concise.</p>
+          </div>
+        </div>
+
+        <!-- Off strategy info -->
+        <div id="learning-off-controls">
+          <p class="learning-off-desc">Style learning is disabled. Claude will interpret your sketches
+          using only the active subject preset and any instruction you type before snapping.
+          This gives the most neutral and predictable output.</p>
+        </div>
+
+      </div>
+    </div>
+
+    <div id="api-settings-area">
+      <div id="api-settings-header" onclick="toggleApiSettings()">
+        <span class="api-settings-title">API Settings</span>
+        <span id="api-settings-chevron">▶</span>
+      </div>
+      <div id="api-settings-body">
+        <div class="api-field">
+          <span class="api-label">Provider</span>
+          <div class="api-radio-group">
+            <label class="api-radio-label">
+              <input type="radio" name="llm-provider" value="anthropic" checked>
+              Anthropic (Claude)
+            </label>
+            <label class="api-radio-label">
+              <input type="radio" name="llm-provider" value="openai">
+              OpenAI-compatible
+            </label>
+          </div>
+        </div>
+        <div class="api-field">
+          <label class="api-label" for="llm-endpoint">Endpoint URL</label>
+          <input type="text" id="llm-endpoint" class="api-input"
+                 placeholder="https://api.anthropic.com/v1/messages" disabled>
+        </div>
+        <div class="api-field">
+          <label class="api-label" for="llm-apikey">API Key</label>
+          <div class="api-key-wrap">
+            <input type="password" id="llm-apikey" class="api-input api-key-input">
+            <button type="button" id="llm-apikey-toggle" class="api-key-toggle">Show</button>
+          </div>
+        </div>
+        <div class="api-field">
+          <label class="api-label" for="llm-model">Model</label>
+          <input type="text" id="llm-model" class="api-input" placeholder="claude-opus-4-6">
+          <p class="api-note">Local models must support multimodal (vision) input to use Snap.</p>
+        </div>
+        <div class="api-field api-test-row">
+          <button type="button" id="llm-test-btn" class="api-test-btn" onclick="testLLMConnection()">Test connection</button>
+          <span id="llm-test-result"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="auth-notice" style="display:none"></div>
+
+<div id="instruction-bar">
+  <div id="instruction-input-wrap">
+    <textarea id="instruction-input" rows="2" placeholder="Describe what you drew, give values, or ask Claude to adjust the previous drawing — e.g. 'make the angle 45 degrees' or 'plot y = x² between -3 and 3'"></textarea>
+    <button id="instruction-clear-btn" title="Clear instruction">×</button>
+  </div>
+  <button id="new-session-btn" title="Reset conversation memory without clearing the canvas">New Session</button>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="canvas"></canvas>
+  <div id="snap-overlay">
+    <div id="snap-spinner"></div>
+    <div id="snap-msg">Cleaning up your sketch...</div>
+  </div>
+</div>
+
+<!-- Firebase compat SDK — must load before firebase.js -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="llm.js"></script>
+<script src="firebase.js"></script>
+<script src="auth.js"></script>
+<script src="storage.js"></script>
+<script src="whiteboard.js"></script>
+</body>
+</html>

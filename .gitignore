@@ -1,0 +1,13 @@
+# API keys and secrets — copy config.example.js to config.js and fill in your own values
+config.js
+
+# Claude Code local settings
+.claude/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor directories
+.vscode/
+.idea/
