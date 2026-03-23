@@ -219,6 +219,90 @@ async function _runAnalysis(totalCount) {
   console.log('[Firebase] Style guidelines updated successfully.');
 }
 
+// ── Session ID getter ─────────────────────────────────────────────
+function getSessionId() { return _sessionId; }
+
+// ── Snap Feedback ─────────────────────────────────────────────────
+
+async function logSnapFeedback(entry) {
+  if (!_db) return;
+  try {
+    await _authPromise;
+    await _db.collection('snapFeedback').add({
+      instruction: entry.instruction || '',
+      preset:      entry.preset      || '',
+      svgLength:   entry.svgLength   || 0,
+      rating:      entry.rating,
+      comment:     entry.comment     || '',
+      sessionId:   _sessionId,
+      timestamp:   firebase.firestore.FieldValue.serverTimestamp(),
+    });
+  } catch (e) {
+    console.warn('[Firebase] logSnapFeedback failed silently:', e.message);
+  }
+}
+
+async function getRecentFeedback(preset, limit) {
+  if (!_db) return [];
+  try {
+    const snapshot = await _db.collection('snapFeedback')
+      .where('preset', '==', preset)
+      .orderBy('timestamp', 'desc')
+      .limit(limit)
+      .get();
+    return snapshot.docs.map(d => d.data());
+  } catch (e) {
+    console.warn('[Firebase] getRecentFeedback failed silently:', e.message);
+    return [];
+  }
+}
+
+async function getAllFeedback(limit) {
+  if (!_db) return [];
+  try {
+    const snapshot = await _db.collection('snapFeedback')
+      .orderBy('timestamp', 'desc')
+      .limit(limit)
+      .get();
+    return snapshot.docs.map(d => d.data());
+  } catch (e) {
+    console.warn('[Firebase] getAllFeedback failed silently:', e.message);
+    return [];
+  }
+}
+
+async function clearUserFeedback(sessionId) {
+  if (!_db) return;
+  try {
+    await _authPromise;
+    const snapshot = await _db.collection('snapFeedback')
+      .where('sessionId', '==', sessionId)
+      .get();
+    const batch = _db.batch();
+    snapshot.docs.forEach(doc => batch.delete(doc.ref));
+    await batch.commit();
+  } catch (e) {
+    console.warn('[Firebase] clearUserFeedback failed silently:', e.message);
+  }
+}
+
+async function getSessionFeedbackCounts(sessionId) {
+  if (!_db) return { positive: 0, negative: 0 };
+  try {
+    const snapshot = await _db.collection('snapFeedback')
+      .where('sessionId', '==', sessionId)
+      .get();
+    let positive = 0, negative = 0;
+    snapshot.docs.forEach(d => {
+      if (d.data().rating === 'positive') positive++;
+      else negative++;
+    });
+    return { positive, negative };
+  } catch (e) {
+    return { positive: 0, negative: 0 };
+  }
+}
+
 // ── Instruction logging ───────────────────────────────────────────
 function logInstruction(instruction) {
   if (!instruction) return;

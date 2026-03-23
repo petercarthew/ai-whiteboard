@@ -34,10 +34,12 @@
   <div class="separator"></div>
 
   <button id="prompt-btn" onclick="openPromptModal()">Prompt</button>
+  <button id="feedback-btn" onclick="openFeedbackPanel()">Feedback</button>
   <span id="mode-label">Mode: General</span>
   <span id="guidelines-label" class="guidelines-label-inactive"
         title="Click to open style learning settings"
         onclick="openModalToLearning()">Learning: off</span>
+  <span id="feedback-indicator" class="feedback-indicator"></span>
 
   <!-- flex spacer pushes auth + clear to the right -->
   <div class="spacer"></div>
@@ -226,6 +228,17 @@
 
 <div id="auth-notice" style="display:none"></div>
 
+<div id="feedback-bar" style="display:none">
+  <span class="fb-prompt-text">How did that look?</span>
+  <button id="fb-thumbs-up" class="fb-btn" onclick="onFeedbackThumbsUp()">👍 Worked well</button>
+  <button id="fb-thumbs-down" class="fb-btn" onclick="onFeedbackThumbsDown()">👎 Needs improvement</button>
+  <div id="fb-comment-wrap" style="display:none">
+    <input type="text" id="fb-comment-input" placeholder="What was wrong? (optional)" maxlength="200">
+    <button id="fb-submit-btn" onclick="submitFeedback()">Submit</button>
+  </div>
+  <a id="fb-skip-link" onclick="hideFeedbackBar()">Skip</a>
+</div>
+
 <div id="instruction-bar">
   <div id="instruction-input-wrap">
     <textarea id="instruction-input" rows="2" placeholder="Describe what you drew, give values, or ask Claude to adjust the previous drawing — e.g. 'make the angle 45 degrees' or 'plot y = x² between -3 and 3'"></textarea>
@@ -239,6 +252,20 @@
   <div id="snap-overlay">
     <div id="snap-spinner"></div>
     <div id="snap-msg">Cleaning up your sketch...</div>
+  </div>
+</div>
+
+<!-- Feedback history modal -->
+<div id="feedback-modal">
+  <div id="feedback-panel">
+    <div id="feedback-header">
+      <h3>Feedback History</h3>
+      <button id="feedback-close-btn" onclick="closeFeedbackPanel()">✕</button>
+    </div>
+    <div id="feedback-list"></div>
+    <div id="feedback-panel-footer">
+      <button id="clear-feedback-btn" onclick="clearMyFeedback()">Clear my feedback</button>
+    </div>
   </div>
 </div>
 
