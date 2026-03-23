@@ -294,7 +294,7 @@ async function snapDrawing() {
 
   let _wasTruncated = false;
   try {
-    const rawText = await callLLM(conversationHistory, systemPrompt);
+    const rawText = await _callLLMWithRetry(conversationHistory, systemPrompt);
     console.log('[Snap] Raw Claude response:', rawText);
     let svg = rawText.trim();
 
@@ -326,7 +326,9 @@ async function snapDrawing() {
     conversationHistory.pop();
     const msg = _wasTruncated
       ? 'The drawing was too complex to clean up in one go, try snapping a smaller section at a time'
-      : 'Snap failed: ' + err.message;
+      : _isOverloadedError(err)
+        ? 'The Anthropic API is temporarily overloaded. Please wait a moment and try again.'
+        : 'Snap failed: ' + err.message;
     alert(msg);
   } finally {
     setSnapLoading(false);
@@ -371,9 +373,36 @@ function renderSVGToCanvas(svgText) {
   });
 }
 
-function setSnapLoading(on) {
+function setSnapLoading(on, msg) {
   document.getElementById('snap-overlay').classList.toggle('visible', on);
   document.getElementById('snap-btn').disabled = on;
+  if (msg) document.getElementById('snap-msg').textContent = msg;
+  else if (!on) document.getElementById('snap-msg').textContent = 'Cleaning up your sketch...';
+}
+
+// ── LLM call with retry on 529 Overloaded ────────────────────────
+
+function _isOverloadedError(err) {
+  const msg = (err.message || '').toLowerCase();
+  return msg.includes('overloaded') || msg.includes('529');
+}
+
+async function _callLLMWithRetry(messages, systemPrompt, maxRetries = 2) {
+  const RETRY_DELAY_MS = 3000;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await callLLM(messages, systemPrompt);
+    } catch (err) {
+      if (_isOverloadedError(err) && attempt < maxRetries) {
+        const remaining = maxRetries - attempt;
+        setSnapLoading(true, `Server busy — retrying… (${remaining} attempt${remaining > 1 ? 's' : ''} left)`);
+        await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+        setSnapLoading(true, 'Cleaning up your sketch...');
+      } else {
+        throw err;
+      }
+    }
+  }
 }
 
 // ── Feedback bar ──────────────────────────────────────────────────
