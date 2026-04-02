@@ -1,0 +1,196 @@
+/* ── Toolbar ── */
+#toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  background: #fff;
+  border-bottom: 1px solid #ddd;
+  width: 100%;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+
+.tool-btn {
+  padding: 7px 16px;
+  border: 2px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.15s;
+}
+
+.tool-btn:hover { border-color: #999; }
+.tool-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.tool-btn.active {
+  background: #222;
+  color: #fff;
+  border-color: #222;
+}
+
+.separator {
+  width: 1px;
+  height: 30px;
+  background: #ddd;
+}
+
+label {
+  font-size: 13px;
+  color: #555;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+input[type="range"] { width: 90px; cursor: pointer; }
+
+#size-display {
+  font-size: 13px;
+  color: #555;
+  width: 24px;
+  text-align: right;
+}
+
+#snap-btn-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+#snap-btn {
+  padding: 10px 24px;
+  border: 2px solid #5b6af0;
+  border-radius: 6px;
+  background: #5b6af0;
+  color: #fff;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+#snap-btn:hover { background: #4757e0; border-color: #4757e0; }
+#snap-btn:disabled { opacity: 0.5; cursor: not-allowed; animation: none; }
+
+@keyframes snap-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(91, 106, 240, 0.5); }
+  70%  { box-shadow: 0 0 0 10px rgba(91, 106, 240, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(91, 106, 240, 0); }
+}
+
+#snap-btn.pulsing {
+  animation: snap-pulse 1.6s ease-out infinite;
+}
+
+#snap-progress-msg {
+  font-size: 11px;
+  color: #888;
+  white-space: nowrap;
+  min-height: 14px;
+  text-align: center;
+}
+
+.spacer { flex: 1; }
+
+#clear-btn {
+  padding: 7px 16px;
+  border: 2px solid #e55;
+  border-radius: 6px;
+  background: #fff;
+  color: #e55;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.15s;
+}
+
+#clear-btn:hover { background: #e55; color: #fff; }
+
+/* ── Prompt button & mode label ── */
+#prompt-btn {
+  padding: 7px 16px;
+  border: 2px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.15s;
+}
+#prompt-btn:hover { border-color: #999; }
+
+#mode-label {
+  font-size: 12px;
+  color: #888;
+  white-space: nowrap;
+}
+
+#guidelines-label {
+  font-size: 11px;
+  white-space: nowrap;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.guidelines-label-active {
+  color: #5b6af0;
+  background: #eef0fd;
+}
+
+.guidelines-label-inactive {
+  color: #aaa;
+  background: #f0f0f0;
+}
+
+/* ── Feedback button (toolbar) ── */
+#feedback-btn {
+  padding: 7px 16px;
+  border: 2px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.15s;
+}
+#feedback-btn:hover { border-color: #999; }
+
+/* ── Feedback indicator (toolbar) ── */
+.feedback-indicator {
+  font-size: 11px;
+  white-space: nowrap;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 10px;
+  color: #555;
+  background: #f0f0f0;
+}
+.feedback-indicator:empty { display: none; }
+
+/* ── Show guide button ── */
+#show-guide-btn {
+  padding: 5px 12px;
+  border: 1.5px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 12px;
+  color: #666;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+#show-guide-btn:hover { border-color: #999; color: #333; }
+
+#snap-btn.has-instruction::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: #7dd87d;
+  border-radius: 50%;
+  margin-left: 7px;
+  vertical-align: middle;
+  position: relative;
+  top: -1px;
+}

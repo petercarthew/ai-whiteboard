@@ -1,0 +1,81 @@
+/* ── Instruction bar ── */
+#instruction-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 20px 8px;
+  background: #fff;
+  border-bottom: 1px solid #ddd;
+  width: 100%;
+}
+
+#instruction-input-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#instruction-label {
+  font-size: 11px;
+  color: #aaa;
+  font-weight: normal;
+  line-height: 1.3;
+}
+
+#instruction-textarea-wrap {
+  position: relative;
+}
+
+#instruction-input {
+  width: 100%;
+  height: 54px;
+  border: 1.5px solid #ddd;
+  border-radius: 6px;
+  padding: 8px 32px 8px 10px;
+  font-size: 13px;
+  font-family: sans-serif;
+  resize: none;
+  outline: none;
+  color: #222;
+  line-height: 1.45;
+}
+
+#instruction-input:focus { border-color: #5b6af0; }
+
+#instruction-clear-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 17px;
+  color: #bbb;
+  border-radius: 4px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  padding: 0;
+}
+#instruction-clear-btn:hover { color: #555; background: #f0f0f0; }
+#instruction-clear-btn.visible { display: flex; }
+
+#new-session-btn {
+  padding: 7px 14px;
+  border: 2px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  color: #555;
+  white-space: nowrap;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+#new-session-btn:hover { border-color: #999; color: #333; }
+#new-session-btn.flash { border-color: #5b6af0; color: #5b6af0; }

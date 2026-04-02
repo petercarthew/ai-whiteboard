@@ -303,6 +303,41 @@ async function getSessionFeedbackCounts(sessionId) {
   }
 }
 
+// ── Firebase diagnostics (call debugFirebase() from browser console) ──
+async function debugFirebase() {
+  console.group('[Firebase] Diagnostic');
+  console.log('_db initialised:', !!_db);
+  console.log('sessionId:', _sessionId);
+
+  const user = firebase.auth().currentUser;
+  console.log('currentUser:', user ? `uid=${user.uid} isAnonymous=${user.isAnonymous}` : 'null — NOT signed in');
+
+  if (!user) {
+    console.warn('Auth is null — this is why writes fail. Try: await firebase.auth().signInAnonymously()');
+    console.groupEnd();
+    return;
+  }
+
+  console.log('Attempting test write to snapFeedback...');
+  try {
+    const ref = await _db.collection('snapFeedback').add({
+      instruction: '__debug_test__',
+      preset: 'General',
+      svgLength: 0,
+      rating: 'positive',
+      comment: '',
+      sessionId: _sessionId,
+      timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+    console.log('Write SUCCEEDED — doc id:', ref.id);
+    await ref.delete();
+    console.log('Cleanup delete SUCCEEDED');
+  } catch (e) {
+    console.error('Write FAILED:', e.message);
+  }
+  console.groupEnd();
+}
+
 // ── Instruction logging ───────────────────────────────────────────
 function logInstruction(instruction) {
   if (!instruction) return;

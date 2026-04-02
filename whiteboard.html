@@ -5,6 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Whiteboard</title>
   <link rel="stylesheet" href="whiteboard.css">
+  <link rel="stylesheet" href="css/toolbar.css">
+  <link rel="stylesheet" href="css/auth.css">
+  <link rel="stylesheet" href="css/instruction-bar.css">
+  <link rel="stylesheet" href="css/canvas.css">
+  <link rel="stylesheet" href="css/modals.css">
+  <link rel="stylesheet" href="css/feedback-bar.css">
+  <link rel="stylesheet" href="css/onboarding.css">
   <!-- Google Identity Services — only used when STORAGE_PROVIDER !== 'none' -->
   <script src="https://accounts.google.com/gsi/client" async></script>
 </head>
@@ -29,7 +36,10 @@
 
   <div class="separator"></div>
 
-  <button id="snap-btn" onclick="snapDrawing()">Snap</button>
+  <div id="snap-btn-wrap">
+    <button id="snap-btn" onclick="snapDrawing()">Snap</button>
+    <span id="snap-progress-msg"></span>
+  </div>
 
   <div class="separator"></div>
 
@@ -37,9 +47,12 @@
   <button id="feedback-btn" onclick="openFeedbackPanel()">Feedback</button>
   <span id="mode-label">Mode: General</span>
   <span id="guidelines-label" class="guidelines-label-inactive"
-        title="Click to open style learning settings"
+        title="Shows the active style learning mode — click to open settings"
         onclick="openModalToLearning()">Learning: off</span>
-  <span id="feedback-indicator" class="feedback-indicator"></span>
+  <span id="feedback-indicator" class="feedback-indicator"
+        title="Shows ratings submitted this session — click to view feedback history"
+        onclick="openFeedbackPanel()"></span>
+  <button id="show-guide-btn" onclick="openOnboarding()">Show guide</button>
 
   <!-- flex spacer pushes auth + clear to the right -->
   <div class="spacer"></div>
@@ -241,10 +254,13 @@
 
 <div id="instruction-bar">
   <div id="instruction-input-wrap">
-    <textarea id="instruction-input" rows="2" placeholder="Describe what you drew, give values, or ask Claude to adjust the previous drawing — e.g. 'make the angle 45 degrees' or 'plot y = x² between -3 and 3'"></textarea>
-    <button id="instruction-clear-btn" title="Clear instruction">×</button>
+    <label id="instruction-label">Optional instruction — describe what you drew or ask for changes (e.g. 'label each part' or 'give me 3 more examples')</label>
+    <div id="instruction-textarea-wrap">
+      <textarea id="instruction-input" rows="2" placeholder="Describe what you drew, give values, or ask Claude to adjust the previous drawing — e.g. 'make the angle 45 degrees' or 'plot y = x² between -3 and 3'"></textarea>
+      <button id="instruction-clear-btn" title="Clear instruction">×</button>
+    </div>
   </div>
-  <button id="new-session-btn" title="Reset conversation memory without clearing the canvas">New Session</button>
+  <button id="new-session-btn" title="Clears conversation history without clearing the canvas — useful when starting a new topic">New Session</button>
 </div>
 
 <div id="canvas-wrap">
@@ -269,6 +285,53 @@
   </div>
 </div>
 
+<!-- Onboarding overlay -->
+<div id="onboarding-overlay">
+  <div id="onboarding-modal">
+    <button id="onboarding-close-btn" onclick="closeOnboarding()">×</button>
+    <h2 id="onboarding-title">How it works</h2>
+    <ol class="onboarding-steps">
+      <li>
+        <div class="onboarding-step-num">1</div>
+        <div class="onboarding-step-body">
+          <strong>Draw on the canvas</strong>
+          <p>Use your mouse, stylus, or finger to sketch anything — an equation, a diagram, a figure, or leave it blank.</p>
+        </div>
+      </li>
+      <li>
+        <div class="onboarding-step-num">2</div>
+        <div class="onboarding-step-body">
+          <strong>Press Snap</strong>
+          <p>The AI reads your sketch and returns a clean, professional version rendered in place on the canvas.</p>
+        </div>
+      </li>
+      <li>
+        <div class="onboarding-step-num">3</div>
+        <div class="onboarding-step-body">
+          <strong>Use the instruction box</strong>
+          <p>Type a description or instruction before pressing Snap to guide the output — or ask for variations on the previous result.</p>
+        </div>
+      </li>
+      <li>
+        <div class="onboarding-step-num">4</div>
+        <div class="onboarding-step-body">
+          <strong>Choose a subject preset</strong>
+          <p>Open the Prompt settings and select a subject. The AI will bias its output towards the conventions of that discipline.</p>
+        </div>
+      </li>
+    </ol>
+    <div class="onboarding-examples">
+      <h4>Good things to try:</h4>
+      <div class="onboarding-chips">
+        <span class="onboarding-chip">illustrate the water cycle</span>
+        <span class="onboarding-chip">draw a binary search tree</span>
+        <span class="onboarding-chip">give me 3 more similar examples</span>
+      </div>
+    </div>
+    <button id="onboarding-cta-btn" onclick="closeOnboarding()">Got it — start drawing</button>
+  </div>
+</div>
+
 <!-- Firebase compat SDK — must load before firebase.js -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -278,6 +341,16 @@
 <script src="firebase.js"></script>
 <script src="auth.js"></script>
 <script src="storage.js"></script>
-<script src="whiteboard.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/presets.js"></script>
+<script src="js/canvas.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/snap.js"></script>
+<script src="js/feedback.js"></script>
+<script src="js/prompt-modal.js"></script>
+<script src="js/learning.js"></script>
+<script src="js/auth-ui.js"></script>
+<script src="js/onboarding.js"></script>
+<script src="js/init.js"></script>
 </body>
 </html>
