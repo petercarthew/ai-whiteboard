@@ -94,6 +94,26 @@ function updateModeLabel() {
   if (el) el.textContent = 'Mode: ' + getActivePreset().label;
 }
 
+// ── Canvas placeholder ─────────────────────────────────────────
+
+function drawPlaceholder() {
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  ctx.save();
+  ctx.fillStyle = '#CCCCCC';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.fillText('Draw anything', cx, cy - 18);
+  ctx.font = '16px sans-serif';
+  ctx.fillText('Then press Snap to clean it up with AI', cx, cy + 16);
+  ctx.restore();
+}
+
+function _drawIfEmpty() {
+  if (!_canvasHasContent) drawPlaceholder();
+}
+
 // ── Canvas resize ──────────────────────────────────────────────
 
 function resizeCanvas() {
@@ -105,15 +125,16 @@ function resizeCanvas() {
   const w = Math.min(window.innerWidth - 32, 1400);
   const h = window.innerHeight - toolbar.offsetHeight - authNotice.offsetHeight - (feedbackBar ? feedbackBar.offsetHeight : 0) - instructionBar.offsetHeight - margin * 2;
 
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const imageData = _canvasHasContent ? ctx.getImageData(0, 0, canvas.width, canvas.height) : null;
   canvas.width  = w;
   canvas.height = h;
-  ctx.putImageData(imageData, 0, 0);
+  if (imageData) ctx.putImageData(imageData, 0, 0);
 
   // History ImageData objects are sized to the old dimensions — reset on resize.
   _history = [];
   _historyIndex = -1;
   _pushHistory();
+  _drawIfEmpty();
 }
 
 // ── Undo / Redo functions ─────────────────────────────────────────
@@ -135,10 +156,21 @@ function _updateUndoRedoBtns() {
 }
 
 function undo() {
+  // If an animation is running, cancel it and restore the pre-snap
+  // sketch (which is still the current history entry) — don't undo further.
+  if (_animationInProgress) {
+    _cancelAnimation(true);
+    _canvasHasContent = _historyIndex > 0;
+    _drawIfEmpty();
+    _updateUndoRedoBtns();
+    return;
+  }
   if (_historyIndex <= 0) return;
   _historyIndex--;
   ctx.putImageData(_history[_historyIndex], 0, 0);
   _canvasHasContent = _historyIndex > 0;
+  _drawIfEmpty();
+  if (!_canvasHasContent) _stopSnapPulse();
   _updateUndoRedoBtns();
   scheduleSave();
 }
@@ -180,6 +212,8 @@ function clearCanvas() {
   _canvasHasContent = false;
   resetConversationHistory();
   _pushHistory();
+  drawPlaceholder();
+  _stopSnapPulse();
   scheduleSave();
 }
 
@@ -194,6 +228,10 @@ function getPos(e) {
 function startDraw(e) {
   e.preventDefault();
   drawing = true;
+  if (!_canvasHasContent) {
+    // Clear placeholder before first stroke
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
   _canvasHasContent = true;
   const pos = getPos(e);
   lastX = pos.x;
@@ -223,7 +261,50 @@ function draw(e) {
 function stopDraw() {
   if (drawing) _pushHistory();
   drawing = false;
+  if (_canvasHasContent) _scheduleSnapPulse();
   scheduleSave();
+}
+
+// ── Snap pulse ─────────────────────────────────────────────────
+
+let _snapPulseTimer = null;
+
+function _scheduleSnapPulse() {
+  clearTimeout(_snapPulseTimer);
+  document.getElementById('snap-btn').classList.remove('pulsing');
+  _snapPulseTimer = setTimeout(() => {
+    if (_canvasHasContent) {
+      document.getElementById('snap-btn').classList.add('pulsing');
+    }
+  }, 30000);
+}
+
+function _stopSnapPulse() {
+  clearTimeout(_snapPulseTimer);
+  _snapPulseTimer = null;
+  document.getElementById('snap-btn').classList.remove('pulsing');
+}
+
+// ── Snap progress message ──────────────────────────────────────
+
+let _snapProgressTimer1 = null;
+let _snapProgressTimer2 = null;
+
+function _setSnapProgress(msg) {
+  const el = document.getElementById('snap-progress-msg');
+  if (el) el.textContent = msg || '';
+}
+
+function _startSnapProgress() {
+  _setSnapProgress('Reading your sketch\u2026');
+  _snapProgressTimer1 = setTimeout(() => _setSnapProgress('Generating clean output\u2026'), 2000);
+  _snapProgressTimer2 = setTimeout(() => _setSnapProgress('Almost done\u2026'), 5000);
+}
+
+function _clearSnapProgress() {
+  clearTimeout(_snapProgressTimer1);
+  clearTimeout(_snapProgressTimer2);
+  _setSnapProgress('');
 }
 
 canvas.addEventListener('mousedown', startDraw);
@@ -242,8 +323,17 @@ resizeCanvas();
 async function snapDrawing() {
   const instructionText = document.getElementById('instruction-input').value.trim();
 
-  // Nothing to work with — skip silently
-  if (!_canvasHasContent && !instructionText) return;
+  // Nothing to work with — show friendly guard message (Change 6)
+  if (!_canvasHasContent && !instructionText) {
+    _setSnapProgress('Draw something first, or type an instruction above');
+    clearTimeout(_snapProgressTimer1);
+    clearTimeout(_snapProgressTimer2);
+    _snapProgressTimer1 = setTimeout(() => _setSnapProgress(''), 3000);
+    return;
+  }
+
+  _stopSnapPulse();
+  _startSnapProgress();
   logInstruction(instructionText); // fire-and-forget — never affects Snap
 
   setSnapLoading(true);
@@ -319,6 +409,7 @@ async function snapDrawing() {
     conversationHistory.push({ role: 'assistant', content: svg });
 
     await renderSVGToCanvas(svg);
+    _clearSnapProgress();
     showFeedbackBar(svg.length, activePreset.label, instructionText);
 
   } catch (err) {
@@ -329,33 +420,42 @@ async function snapDrawing() {
       : _isOverloadedError(err)
         ? 'The Anthropic API is temporarily overloaded. Please wait a moment and try again.'
         : 'Snap failed: ' + err.message;
-    alert(msg);
+    clearTimeout(_snapProgressTimer1);
+    clearTimeout(_snapProgressTimer2);
+    _setSnapProgress(msg);
   } finally {
     setSnapLoading(false);
   }
 }
 
-function renderSVGToCanvas(svgText) {
-  // Ensure the xmlns attribute is present (browsers reject SVG images without it)
-  if (!svgText.includes('xmlns')) {
-    svgText = svgText.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
-  }
+// ── Animated SVG reveal ────────────────────────────────────────────
 
-  // Validate the SVG parses as XML before attempting to render
-  const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
-  const parseErr = parsed.querySelector('parsererror');
-  if (parseErr) {
-    console.error('[Snap] Invalid SVG returned by Claude:\n', svgText);
-    return Promise.reject(new Error('Claude returned malformed SVG — see console for details.'));
-  }
+let _animationInProgress = false;
+let _animationTimeouts   = [];
+let _animationContainer  = null;
 
-  // Use a data URL rather than a blob URL to avoid cross-origin image tainting
-  // and external-resource blocking that can silently kill blob-URL SVG rendering.
+// Cancel any running animation. Pass restore=true to redraw the
+// pre-snap canvas state from history (e.g. when undo interrupts);
+// pass false when a new snap will immediately overwrite the canvas.
+function _cancelAnimation(restore) {
+  _animationTimeouts.forEach(id => clearTimeout(id));
+  _animationTimeouts = [];
+  if (_animationContainer) {
+    _animationContainer.remove();
+    _animationContainer = null;
+  }
+  if (restore && _history[_historyIndex]) {
+    ctx.putImageData(_history[_historyIndex], 0, 0);
+  }
+  _animationInProgress = false;
+}
+
+// Draw svgText to the canvas using a plain Image — no animation.
+// Commits _canvasHasContent and _pushHistory when done.
+function _renderSVGInstant(svgText) {
   const dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
-
   return new Promise((resolve, reject) => {
     const img = new Image();
-
     img.onload = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -363,14 +463,147 @@ function renderSVGToCanvas(svgText) {
       _pushHistory();
       resolve();
     };
-
     img.onerror = () => {
       console.error('[Snap] Browser refused to render SVG. Raw SVG:\n', svgText);
       reject(new Error('Could not render the SVG returned by Claude — see console for details.'));
     };
-
     img.src = dataUrl;
   });
+}
+
+// Flatten svgText back onto the canvas (used at the end of animation).
+// Does NOT push history — caller does that.
+function _flattenSVGToCanvas(svgText) {
+  const dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve();
+    };
+    img.onerror = reject;
+    img.src = dataUrl;
+  });
+}
+
+// Decide which SVG children to animate.
+// — If the SVG has a single child, recurse one level deeper.
+// — Text/tspan elements are moved to the end of the queue.
+function _getAnimationTargets(svgEl) {
+  let children = Array.from(svgEl.children);
+  if (children.length === 1 && children[0].children.length > 0) {
+    children = Array.from(children[0].children);
+  }
+  const isText = el => el.tagName === 'text' || el.tagName === 'tspan';
+  return [...children.filter(el => !isText(el)), ...children.filter(isText)];
+}
+
+// Full animated path. Assumes svgText is already validated and
+// `parsed` is the DOMParser result.
+function _renderSVGAnimated(svgText, parsed) {
+  _animationInProgress = true;
+  const canvasWrap = document.getElementById('canvas-wrap');
+
+  return new Promise((resolve, reject) => {
+
+    // ── Step 1: Fade out the current sketch ──────────────────────
+    const fadeOverlay = document.createElement('div');
+    fadeOverlay.style.cssText =
+      'position:absolute;inset:0;background:#fff;opacity:0;' +
+      'pointer-events:none;z-index:10;transition:opacity 350ms ease-in;';
+    canvasWrap.appendChild(fadeOverlay);
+    void fadeOverlay.offsetWidth;          // force reflow
+    fadeOverlay.style.opacity = '1';
+
+    const t0 = setTimeout(() => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      fadeOverlay.remove();
+
+      // ── Step 2: Prepare SVG overlay ───────────────────────────
+      const svgEl = parsed.documentElement;
+      svgEl.setAttribute('width',  '100%');
+      svgEl.setAttribute('height', '100%');
+
+      const targets = _getAnimationTargets(svgEl);
+      targets.forEach(el => {
+        el.style.opacity   = '0';
+        el.style.transform = 'translateY(4px)';
+      });
+
+      const container = document.createElement('div');
+      container.style.cssText =
+        'position:absolute;inset:0;pointer-events:none;z-index:10;';
+      container.appendChild(svgEl);
+      canvasWrap.appendChild(container);
+      _animationContainer = container;
+
+      // ── Step 3: Staggered element reveal ──────────────────────
+      const stagger = targets.length > 20 ? 30 : 75;
+
+      targets.forEach((el, i) => {
+        const tid = setTimeout(() => {
+          el.style.transition = 'opacity 280ms ease-out, transform 280ms ease-out';
+          el.style.opacity    = '1';
+          el.style.transform  = 'translateY(0px)';
+        }, i * stagger);
+        _animationTimeouts.push(tid);
+      });
+
+      // ── Step 4: Flatten to canvas and clean up ────────────────
+      const totalMs = (Math.max(targets.length - 1, 0)) * stagger + 280 + 50;
+      const tEnd = setTimeout(async () => {
+        if (!_animationInProgress) return; // cancelled externally
+        try {
+          await _flattenSVGToCanvas(svgText);
+          if (_animationContainer) {
+            _animationContainer.remove();
+            _animationContainer = null;
+          }
+          _canvasHasContent = true;
+          _pushHistory();
+          _animationInProgress = false;
+          resolve();
+        } catch (err) {
+          _cancelAnimation(false);
+          reject(err);
+        }
+      }, totalMs);
+      _animationTimeouts.push(tEnd);
+
+    }, 350);
+    _animationTimeouts.push(t0);
+  });
+}
+
+// Public entry point — replaces the old renderSVGToCanvas.
+function renderSVGToCanvas(svgText) {
+  // Ensure xmlns is present
+  if (!svgText.includes('xmlns')) {
+    svgText = svgText.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+
+  // Validate
+  const parsed = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+  const parseErr = parsed.querySelector('parsererror');
+  if (parseErr) {
+    console.error('[Snap] Invalid SVG returned by Claude:\n', svgText);
+    return Promise.reject(new Error('Claude returned malformed SVG — see console for details.'));
+  }
+
+  // If a previous animation is still running, cancel it and fall back to instant.
+  if (_animationInProgress) {
+    _cancelAnimation(false);
+    return _renderSVGInstant(svgText);
+  }
+
+  // Respect reduced-motion preference or very large SVG.
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (prefersReduced || svgText.length > 50000) {
+    return _renderSVGInstant(svgText);
+  }
+
+  return _renderSVGAnimated(svgText, parsed);
 }
 
 function setSnapLoading(on, msg) {
@@ -952,11 +1185,32 @@ window.addEventListener('load', () => {
   });
 });
 
+// ── Onboarding overlay ────────────────────────────────────────────
+
+function openOnboarding() {
+  document.getElementById('onboarding-overlay').classList.add('visible');
+}
+
+function closeOnboarding() {
+  document.getElementById('onboarding-overlay').classList.remove('visible');
+  localStorage.setItem('hasSeenOnboarding', 'true');
+  canvas.focus();
+}
+
 // ── Prompt preset init ───────────────────────────────────────────
 
 window.addEventListener('load', () => {
   updateModeLabel();
   updateLearningLabel();
+
+  // Show onboarding on first visit
+  if (!localStorage.getItem('hasSeenOnboarding')) {
+    openOnboarding();
+  }
+
+  document.getElementById('onboarding-overlay').addEventListener('click', e => {
+    if (e.target.id === 'onboarding-overlay') closeOnboarding();
+  });
 
   // Close modals when clicking their backdrop
   document.getElementById('prompt-modal').addEventListener('click', e => {
