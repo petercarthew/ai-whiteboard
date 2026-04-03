@@ -2,10 +2,11 @@
 // Loaded after socket.io client library. All collaboration is opt-in;
 // single-user mode is completely unaffected when no room is active.
 
-let _socket       = null;
-let _roomCode     = null;
-let _isPresenter  = false;
-let isViewer      = false;   // read by canvas.js to block drawing
+let _socket           = null;
+let _roomCode         = null;
+let _isPresenter      = false;
+let isViewer          = false;   // read by canvas.js to block drawing
+let _writeAccessOn    = false;   // presenter's toggle state
 
 // ── Connection ────────────────────────────────────────────────────
 
@@ -52,6 +53,36 @@ function collab_connect() {
 
   _socket.on('remote-clear', () => {
     if (typeof clearCanvas === 'function') clearCanvas(false);
+  });
+
+  _socket.on('write-granted', () => {
+    isViewer = false;
+    const canvas = document.getElementById('canvas');
+    if (canvas) canvas.style.pointerEvents = 'auto';
+    const penBtn = document.getElementById('pen-btn');
+    if (penBtn) { penBtn.disabled = false; penBtn.style.opacity = ''; }
+    const eraserBtn = document.getElementById('eraser-btn');
+    if (eraserBtn) { eraserBtn.disabled = false; eraserBtn.style.opacity = ''; }
+    const banner = document.getElementById('collab-viewer-banner');
+    if (banner) {
+      const span = banner.querySelector('span');
+      if (span) span.textContent = '✏️ Drawing enabled — you can draw on the board';
+    }
+  });
+
+  _socket.on('write-revoked', () => {
+    isViewer = true;
+    const canvas = document.getElementById('canvas');
+    if (canvas) canvas.style.pointerEvents = 'none';
+    const penBtn = document.getElementById('pen-btn');
+    if (penBtn) { penBtn.disabled = true; penBtn.style.opacity = '0.35'; }
+    const eraserBtn = document.getElementById('eraser-btn');
+    if (eraserBtn) { eraserBtn.disabled = true; eraserBtn.style.opacity = '0.35'; }
+    const banner = document.getElementById('collab-viewer-banner');
+    if (banner) {
+      const span = banner.querySelector('span');
+      if (span) span.textContent = '👁 Viewing — you are in read-only mode';
+    }
   });
 }
 
@@ -107,14 +138,6 @@ function _applyViewerMode() {
   const banner = document.getElementById('collab-viewer-banner');
   if (banner) { banner.style.display = 'flex'; }
 
-  // Replace the Collaborate toolbar button with a Leave session button
-  const collabBtn = document.getElementById('collab-btn');
-  if (collabBtn) {
-    collabBtn.textContent = 'Leave session';
-    collabBtn.style.borderColor = '#e55';
-    collabBtn.style.color = '#e55';
-    collabBtn.onclick = collab_leave;
-  }
 }
 
 // ── UI helpers ────────────────────────────────────────────────────
@@ -162,6 +185,19 @@ function collab_copyCode() {
 function collab_joinSubmit() {
   const input = document.getElementById('collab-join-input');
   if (input) joinRoom(input.value);
+}
+
+function collab_toggleWriteAccess() {
+  if (!_socket || !_roomCode || !_isPresenter) return;
+  _writeAccessOn = !_writeAccessOn;
+  const btn = document.getElementById('collab-write-btn');
+  if (_writeAccessOn) {
+    _socket.emit('grant-write', { roomCode: _roomCode });
+    if (btn) { btn.textContent = 'Revoke drawing'; btn.style.borderColor = '#e55'; btn.style.color = '#e55'; }
+  } else {
+    _socket.emit('revoke-write', { roomCode: _roomCode });
+    if (btn) { btn.textContent = 'Allow drawing'; btn.style.borderColor = '#10b981'; btn.style.color = '#10b981'; }
+  }
 }
 
 function collab_leave() {

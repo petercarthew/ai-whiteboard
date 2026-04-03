@@ -66,6 +66,14 @@ io.on('connection', (socket) => {
     socket.to(roomCode).emit('remote-clear');
   });
 
+  socket.on('grant-write', ({ roomCode }) => {
+    socket.to(roomCode).emit('write-granted');
+  });
+
+  socket.on('revoke-write', ({ roomCode }) => {
+    socket.to(roomCode).emit('write-revoked');
+  });
+
   socket.on('disconnect', () => {
     console.log('[Socket.io] Client disconnected:', socket.id);
     socket.rooms.forEach((roomCode) => {
