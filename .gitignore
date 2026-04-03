@@ -1,5 +1,12 @@
 # API keys and secrets — copy config.example.js to config.js and fill in your own values
-config.js
+# (client/config.js is now safe to commit — API key has been removed to .env)
+/config.js
+
+# Environment variables — copy .env.example to .env and fill in your own values
+.env
+
+# Node dependencies
+node_modules/
 
 # Claude Code local settings
 .claude/
