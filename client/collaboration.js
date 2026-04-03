@@ -59,10 +59,9 @@ function collab_connect() {
     isViewer = false;
     const canvas = document.getElementById('canvas');
     if (canvas) canvas.style.pointerEvents = 'auto';
-    const penBtn = document.getElementById('pen-btn');
-    if (penBtn) { penBtn.disabled = false; penBtn.style.opacity = ''; }
     const eraserBtn = document.getElementById('eraser-btn');
     if (eraserBtn) { eraserBtn.disabled = false; eraserBtn.style.opacity = ''; }
+    if (typeof setTool === 'function') setTool('pen');
     const banner = document.getElementById('collab-viewer-banner');
     if (banner) {
       const span = banner.querySelector('span');
@@ -74,8 +73,6 @@ function collab_connect() {
     isViewer = true;
     const canvas = document.getElementById('canvas');
     if (canvas) canvas.style.pointerEvents = 'none';
-    const penBtn = document.getElementById('pen-btn');
-    if (penBtn) { penBtn.disabled = true; penBtn.style.opacity = '0.35'; }
     const eraserBtn = document.getElementById('eraser-btn');
     if (eraserBtn) { eraserBtn.disabled = true; eraserBtn.style.opacity = '0.35'; }
     const banner = document.getElementById('collab-viewer-banner');

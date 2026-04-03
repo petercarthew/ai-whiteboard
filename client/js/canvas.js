@@ -227,6 +227,11 @@ resizeCanvas();
 // ── Remote stroke (collaboration) ────────────────────────────────
 
 function drawRemoteStroke(stroke) {
+  // Clear placeholder on first remote stroke
+  if (!_canvasHasContent) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    _canvasHasContent = true;
+  }
   // stroke: { x1, y1, x2, y2, size, tool, isDot? }
   if (stroke.isDot) {
     ctx.beginPath();
