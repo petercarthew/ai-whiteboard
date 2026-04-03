@@ -179,6 +179,10 @@ function startDraw(e) {
   ctx.arc(lastX, lastY, getBrushSize() / 2, 0, Math.PI * 2);
   ctx.fillStyle = tool === 'eraser' ? '#fff' : '#000';
   ctx.fill();
+  // Broadcast the initial dot (same start/end position signals a dot to the receiver)
+  if (typeof broadcastStroke === 'function') {
+    broadcastStroke({ x1: lastX, y1: lastY, x2: lastX, y2: lastY, size: getBrushSize(), tool, isDot: true });
+  }
 }
 
 function draw(e) {
@@ -194,6 +198,8 @@ function draw(e) {
   ctx.lineJoin = 'round';
   ctx.stroke();
   lastStroke = { x1: lastX, y1: lastY, x2: pos.x, y2: pos.y, size: getBrushSize(), tool };
+  // Broadcast every segment so viewers see a smooth stroke, not just the final dot
+  if (typeof broadcastStroke === 'function') broadcastStroke(lastStroke);
   lastX = pos.x;
   lastY = pos.y;
 }
@@ -203,9 +209,6 @@ function stopDraw() {
   drawing = false;
   if (_canvasHasContent) _scheduleSnapPulse(); // _scheduleSnapPulse defined in snap.js
   scheduleSave(); // scheduleSave defined in auth-ui.js
-  if (!isViewer && typeof broadcastStroke === 'function' && lastStroke) {
-    broadcastStroke(lastStroke);
-  }
 }
 
 // ── Canvas event listeners ─────────────────────────────────────
@@ -224,13 +227,20 @@ resizeCanvas();
 // ── Remote stroke (collaboration) ────────────────────────────────
 
 function drawRemoteStroke(stroke) {
-  // stroke: { x1, y1, x2, y2, size, tool }
-  ctx.beginPath();
-  ctx.moveTo(stroke.x1, stroke.y1);
-  ctx.lineTo(stroke.x2, stroke.y2);
-  ctx.strokeStyle = stroke.tool === 'eraser' ? '#fff' : '#000';
-  ctx.lineWidth   = stroke.size;
-  ctx.lineCap     = 'round';
-  ctx.lineJoin    = 'round';
-  ctx.stroke();
+  // stroke: { x1, y1, x2, y2, size, tool, isDot? }
+  if (stroke.isDot) {
+    ctx.beginPath();
+    ctx.arc(stroke.x1, stroke.y1, stroke.size / 2, 0, Math.PI * 2);
+    ctx.fillStyle = stroke.tool === 'eraser' ? '#fff' : '#000';
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(stroke.x1, stroke.y1);
+    ctx.lineTo(stroke.x2, stroke.y2);
+    ctx.strokeStyle = stroke.tool === 'eraser' ? '#fff' : '#000';
+    ctx.lineWidth   = stroke.size;
+    ctx.lineCap     = 'round';
+    ctx.lineJoin    = 'round';
+    ctx.stroke();
+  }
 }

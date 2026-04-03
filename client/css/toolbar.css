@@ -325,5 +325,14 @@ input[type="range"] { width: 90px; cursor: pointer; }
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   font-weight: 500;
+}
+
+#collab-viewer-banner .collab-leave-btn {
+  display: inline-block;
+  width: auto;
+  margin-top: 0;
+  padding: 4px 12px;
+  font-size: 12px;
 }
