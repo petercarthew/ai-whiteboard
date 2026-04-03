@@ -165,6 +165,7 @@ async function snapDrawing() {
     conversationHistory.push({ role: 'assistant', content: svg });
 
     await renderSVGToCanvas(svg);
+    if (typeof broadcastSnapResult === 'function') broadcastSnapResult(svg);
     _clearSnapProgress();
     showFeedbackBar(svg.length, activePreset.label, instructionText);
 

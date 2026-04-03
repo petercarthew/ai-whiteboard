@@ -8,6 +8,7 @@ let drawing = false;
 let lastX = 0, lastY = 0;
 let penSize    = 4;
 let eraserSize = 20;
+let lastStroke = null;
 
 function getBrushSize() {
   return tool === 'eraser' ? eraserSize : penSize;
@@ -144,13 +145,14 @@ function updateSize(val) {
   document.getElementById('size-display').textContent = val;
 }
 
-function clearCanvas() {
+function clearCanvas(broadcast = true) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   _canvasHasContent = false;
   resetConversationHistory();
   _pushHistory();
   drawPlaceholder();
   _stopSnapPulse(); // _stopSnapPulse defined in snap.js
+  if (broadcast && typeof broadcastClear === 'function') broadcastClear();
   scheduleSave();   // scheduleSave defined in auth-ui.js
 }
 
@@ -191,6 +193,7 @@ function draw(e) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.stroke();
+  lastStroke = { x1: lastX, y1: lastY, x2: pos.x, y2: pos.y, size: getBrushSize(), tool };
   lastX = pos.x;
   lastY = pos.y;
 }
@@ -200,6 +203,9 @@ function stopDraw() {
   drawing = false;
   if (_canvasHasContent) _scheduleSnapPulse(); // _scheduleSnapPulse defined in snap.js
   scheduleSave(); // scheduleSave defined in auth-ui.js
+  if (!isViewer && typeof broadcastStroke === 'function' && lastStroke) {
+    broadcastStroke(lastStroke);
+  }
 }
 
 // ── Canvas event listeners ─────────────────────────────────────
@@ -214,3 +220,17 @@ canvas.addEventListener('touchend',   stopDraw);
 
 window.addEventListener('resize', resizeCanvas);
 resizeCanvas();
+
+// ── Remote stroke (collaboration) ────────────────────────────────
+
+function drawRemoteStroke(stroke) {
+  // stroke: { x1, y1, x2, y2, size, tool }
+  ctx.beginPath();
+  ctx.moveTo(stroke.x1, stroke.y1);
+  ctx.lineTo(stroke.x2, stroke.y2);
+  ctx.strokeStyle = stroke.tool === 'eraser' ? '#fff' : '#000';
+  ctx.lineWidth   = stroke.size;
+  ctx.lineCap     = 'round';
+  ctx.lineJoin    = 'round';
+  ctx.stroke();
+}

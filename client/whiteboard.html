@@ -54,6 +54,29 @@
         onclick="openFeedbackPanel()"></span>
   <button id="show-guide-btn" onclick="openOnboarding()">Show guide</button>
 
+  <div class="separator"></div>
+  <div id="collab-wrap">
+    <button id="collab-btn" onclick="toggleCollabPanel()">Collaborate</button>
+    <div id="collab-panel" style="display:none">
+      <div id="collab-options">
+        <div class="collab-option-row">
+          <button class="collab-action-btn" onclick="createRoom()">Start session</button>
+          <span class="collab-or">or</span>
+          <input type="text" id="collab-join-input" placeholder="Room code e.g. WB-1234" maxlength="7">
+          <button class="collab-action-btn" onclick="collab_joinSubmit()">Join</button>
+          <span id="collab-join-error" style="display:none" class="collab-error"></span>
+        </div>
+      </div>
+      <div id="collab-active-section" style="display:none">
+        <span class="collab-code-label">Room:</span>
+        <span id="collab-room-code-display" class="collab-code"></span>
+        <button id="collab-copy-btn" class="collab-action-btn" onclick="collab_copyCode()">Copy code</button>
+      </div>
+      <span id="collab-participant-count" class="collab-count"></span>
+      <button class="collab-leave-btn" onclick="collab_leave()">Leave</button>
+    </div>
+  </div>
+
   <!-- flex spacer pushes auth + clear to the right -->
   <div class="spacer"></div>
 
@@ -263,6 +286,10 @@
   <button id="new-session-btn" title="Clears conversation history without clearing the canvas — useful when starting a new topic">New Session</button>
 </div>
 
+<div id="collab-viewer-banner" style="display:none">
+  <span>👁 Viewing — you are in read-only mode</span>
+</div>
+
 <div id="canvas-wrap">
   <canvas id="canvas"></canvas>
   <div id="snap-overlay">
@@ -352,5 +379,7 @@
 <script src="js/auth-ui.js"></script>
 <script src="js/onboarding.js"></script>
 <script src="js/init.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script src="collaboration.js"></script>
 </body>
 </html>
