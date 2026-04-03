@@ -106,6 +106,15 @@ function _applyViewerMode() {
   // Show viewer banner
   const banner = document.getElementById('collab-viewer-banner');
   if (banner) { banner.style.display = 'flex'; }
+
+  // Replace the Collaborate toolbar button with a Leave session button
+  const collabBtn = document.getElementById('collab-btn');
+  if (collabBtn) {
+    collabBtn.textContent = 'Leave session';
+    collabBtn.style.borderColor = '#e55';
+    collabBtn.style.color = '#e55';
+    collabBtn.onclick = collab_leave;
+  }
 }
 
 // ── UI helpers ────────────────────────────────────────────────────
