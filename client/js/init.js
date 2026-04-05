@@ -14,16 +14,85 @@ function updateSnapBtnIndicator() {
   document.getElementById('instruction-clear-btn').classList.toggle('visible', hasText);
 }
 
+// ── User preferences (Firestore) ─────────────────────────────────
+
+let _prefSaveTimer = null;
+
+async function _loadUserPreferences(uid) {
+  try {
+    const doc = await _db.collection('users').doc(uid).get();
+    if (!doc.exists) return;
+    const prefs = doc.data().preferences || {};
+
+    // Apply saved preset
+    if (prefs.presetId) {
+      try { selectPresetById(prefs.presetId); } catch (e) { /* ignore */ }
+    }
+
+    // Apply learning strategy
+    if (prefs.learningStrategy) {
+      localStorage.setItem('learningStrategy', prefs.learningStrategy);
+      try { selectLearningStrategy(prefs.learningStrategy); } catch (e) { /* ignore */ }
+    }
+
+    // Apply manual guidelines
+    if (prefs.manualGuidelines !== undefined) {
+      localStorage.setItem('manualGuidelines', prefs.manualGuidelines);
+    }
+
+    // Apply LLM config
+    if (prefs.llmConfig) {
+      localStorage.setItem('llmConfig', JSON.stringify(prefs.llmConfig));
+    }
+
+    // Apply contribute toggle
+    if (prefs.contributeToShared !== undefined) {
+      localStorage.setItem('contributeToShared', String(prefs.contributeToShared));
+      const toggle = document.getElementById('contribute-toggle');
+      if (toggle) toggle.checked = !!prefs.contributeToShared;
+    }
+
+    updateLearningLabel();
+  } catch (e) {
+    console.warn('[Prefs] Failed to load preferences:', e.message);
+  }
+}
+
+function _saveUserPreferences() {
+  const user = firebase.auth().currentUser;
+  if (!user || user.isAnonymous || !_db) return;
+  clearTimeout(_prefSaveTimer);
+  _prefSaveTimer = setTimeout(async () => {
+    try {
+      const config = getLLMConfig();
+      const prefs = {
+        learningStrategy:  localStorage.getItem('learningStrategy') || 'shared',
+        manualGuidelines:  localStorage.getItem('manualGuidelines') || '',
+        contributeToShared: getContributeToShared(),
+        llmConfig: {
+          provider:    config.provider,
+          endpointUrl: config.endpointUrl,
+          modelName:   config.modelName,
+        },
+      };
+      const activePreset = document.querySelector('.preset-item.active');
+      if (activePreset) prefs.presetId = activePreset.dataset.id;
+      await _db.collection('users').doc(user.uid).set(
+        { preferences: prefs },
+        { merge: true }
+      );
+    } catch (e) {
+      console.warn('[Prefs] Failed to save preferences:', e.message);
+    }
+  }, 1000);
+}
+
 // ── Auth init ─────────────────────────────────────────────────────
 
 window.addEventListener('load', () => {
-  const authEnabled = typeof STORAGE_PROVIDER !== 'undefined' && STORAGE_PROVIDER !== 'none';
-  document.getElementById('auth-area').style.display = authEnabled ? 'flex' : 'none';
-  document.getElementById('auth-sep').style.display  = authEnabled ? ''     : 'none';
-  if (!authEnabled) return;
-
-  // Show the anonymous notice by default; updateAuthUI() will update it on sign-in/out
-  updateAuthUI(null);
+  // Auth is always shown (Firebase Auth replaces STORAGE_PROVIDER check)
+  document.getElementById('auth-area').style.display = 'flex';
+  document.getElementById('auth-sep').style.display  = '';
 
   // Close modal when clicking the backdrop
   document.getElementById('files-modal').addEventListener('click', e => {
@@ -41,20 +110,31 @@ window.addEventListener('load', () => {
     }
   });
 
-  Auth.init({
-    onSignIn: async (user) => {
-      updateAuthUI(user);
-      setSaveStatus('loading…');
+  // Close auth modal on backdrop click
+  document.getElementById('auth-modal').addEventListener('click', e => {
+    if (e.target.id === 'auth-modal') closeAuthModal();
+  });
+
+  // Watch Firebase auth state
+  firebase.auth().onAuthStateChanged(async user => {
+    const isRealUser = user && !user.isAnonymous;
+    updateAuthUI(isRealUser ? user : null);
+
+    if (isRealUser) {
+      // Load preferences from Firestore
+      await _loadUserPreferences(user.uid);
+
+      // Load most recent sketch
+      setSaveStatus('loading\u2026');
       try {
-        const sketches = await Storage.list();
+        const sketches = await SketchStorage.list();
         if (sketches.length) await openSketch(sketches[0].id, sketches[0].name);
         else setSaveStatus('');
       } catch (e) {
         console.error('[Storage] Init load failed:', e);
         setSaveStatus('');
       }
-    },
-    onSignOut: () => updateAuthUI(null),
+    }
   });
 });
 
@@ -120,7 +200,10 @@ window.addEventListener('load', () => {
   // Event delegation for preset selection
   document.getElementById('preset-list').addEventListener('click', e => {
     const item = e.target.closest('.preset-item');
-    if (item) selectPresetById(item.dataset.id);
+    if (item) {
+      selectPresetById(item.dataset.id);
+      _saveUserPreferences();
+    }
   });
 
   // Persist custom text as the user types
@@ -131,6 +214,7 @@ window.addEventListener('load', () => {
   // Contribute-to-shared toggle
   document.getElementById('contribute-toggle').addEventListener('change', e => {
     localStorage.setItem('contributeToShared', String(e.target.checked));
+    _saveUserPreferences();
   });
 
   // ── API settings event wiring ──────────────────────────────────
@@ -138,12 +222,13 @@ window.addEventListener('load', () => {
     radio.addEventListener('change', () => {
       _updateEndpointField(radio.value);
       _saveApiSettings();
+      _saveUserPreferences();
     });
   });
 
-  document.getElementById('llm-endpoint').addEventListener('input', _saveApiSettings);
+  document.getElementById('llm-endpoint').addEventListener('input', () => { _saveApiSettings(); _saveUserPreferences(); });
   document.getElementById('llm-apikey').addEventListener('input',   _saveApiSettings);
-  document.getElementById('llm-model').addEventListener('input',    _saveApiSettings);
+  document.getElementById('llm-model').addEventListener('input',    () => { _saveApiSettings(); _saveUserPreferences(); });
 
   document.getElementById('llm-apikey-toggle').addEventListener('click', () => {
     const input  = document.getElementById('llm-apikey');
