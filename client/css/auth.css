@@ -3,11 +3,17 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 #login-btn {
   white-space: nowrap;
+  background: #5b6af0;
+  color: #fff;
+  border-color: #5b6af0;
+  font-weight: 600;
 }
+#login-btn:hover { background: #4757e0; border-color: #4757e0; }
 
 #user-info {
   display: none;
