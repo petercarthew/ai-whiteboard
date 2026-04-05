@@ -21,7 +21,7 @@ let _prefSaveTimer = null;
 async function _loadUserPreferences(uid) {
   try {
     const doc = await _db.collection('users').doc(uid).get();
-    if (!doc.exists) return;
+    if (!doc.exists) return {};
     const prefs = doc.data().preferences || {};
 
     // Apply saved preset
@@ -53,8 +53,10 @@ async function _loadUserPreferences(uid) {
     }
 
     updateLearningLabel();
+    return prefs;
   } catch (e) {
     console.warn('[Prefs] Failed to load preferences:', e.message);
+    return {};
   }
 }
 
@@ -122,7 +124,15 @@ window.addEventListener('load', () => {
 
     if (isRealUser) {
       // Load preferences from Firestore
-      await _loadUserPreferences(user.uid);
+      const prefs = await _loadUserPreferences(user.uid);
+
+      // Attempt to rejoin active collaboration room
+      if (prefs && prefs.activeRoomCode) {
+        const code = prefs.activeRoomCode;
+        setTimeout(() => {
+          try { joinRoom(code); } catch (e) { /* ignore */ }
+        }, 1000);
+      }
 
       // Load most recent sketch
       setSaveStatus('loading\u2026');
