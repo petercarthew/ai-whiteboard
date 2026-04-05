@@ -133,7 +133,8 @@ async function openFilesPanel() {
   try {
     renderFilesList(await SketchStorage.list());
   } catch (e) {
-    document.getElementById('files-list').innerHTML = '<p class="files-msg">Failed to load sketches.</p>';
+    const msg = e.message || 'Failed to load sketches.';
+    document.getElementById('files-list').innerHTML = `<p class="files-msg">${msg}</p>`;
     console.error(e);
   }
 }

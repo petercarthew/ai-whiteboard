@@ -5,7 +5,7 @@ const SketchStorage = (() => {
 
   function _uid() {
     const u = firebase.auth().currentUser;
-    if (!u || u.isAnonymous) throw new Error('Must be signed in to save sketches');
+    if (!u || u.isAnonymous) throw new Error('Sign in to save and load sketches.');
     return u.uid;
   }
 
@@ -19,11 +19,9 @@ const SketchStorage = (() => {
     const uid = _uid();
     const owned = await _db.collection('sketches')
       .where('ownerId', '==', uid)
-      .orderBy('updatedAt', 'desc')
       .get();
     const collab = await _db.collection('sketches')
       .where('collaborators', 'array-contains', uid)
-      .orderBy('updatedAt', 'desc')
       .get();
     const seen = new Set();
     const results = [];
