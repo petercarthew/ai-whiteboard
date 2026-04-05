@@ -1,6 +1,7 @@
 const express = require('express');
 const router  = express.Router();
 const rateLimit = require('express-rate-limit');
+const { requireAuth } = require('../middleware/auth');
 
 const limiter = rateLimit({
   windowMs: 60 * 1000,
@@ -11,8 +12,6 @@ const limiter = rateLimit({
     res.status(429).json({ error: 'Too many requests — please wait a moment' });
   },
 });
-
-router.use(limiter);
 
 // ── Anthropic path ────────────────────────────────────────────────
 
@@ -112,7 +111,7 @@ async function callOpenAI(messages, system, endpointUrl, modelName) {
 
 // ── POST /api/snap ────────────────────────────────────────────────
 
-router.post('/', async (req, res) => {
+router.post('/', limiter, requireAuth, async (req, res) => {
   const { messages, system, provider, endpointUrl, modelName } = req.body;
 
   if (!messages || !Array.isArray(messages)) {

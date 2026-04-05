@@ -24,9 +24,19 @@ function getLLMConfig() {
 async function callLLM(messages, system = '') {
   const config = getLLMConfig();
 
+  // Get Firebase ID token (works for both anonymous and named users)
+  let token = null;
+  try {
+    const user = firebase.auth().currentUser;
+    if (user) token = await user.getIdToken();
+  } catch (e) { /* ignore */ }
+
   const res = await fetch('/api/snap', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': 'Bearer ' + token } : {}),
+    },
     body: JSON.stringify({
       messages,
       system,
