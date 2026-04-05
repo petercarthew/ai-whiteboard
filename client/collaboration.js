@@ -7,6 +7,7 @@ let _roomCode         = null;
 let _isPresenter      = false;
 let isViewer          = false;   // read by canvas.js to block drawing
 let _writeAccessOn    = false;   // presenter's toggle state
+let _isWriteGranted   = false;
 
 // ── Connection ────────────────────────────────────────────────────
 
@@ -19,15 +20,27 @@ function collab_connect() {
     _isPresenter = true;
     _updateCollabUI();
     _showRoomCode(roomCode);
+    _saveActiveRoom(roomCode, 'owner');
+    _addParticipantToPanel({
+      uid: _socket.userId || 'you',
+      displayName: (firebase.auth().currentUser && firebase.auth().currentUser.displayName) || 'You',
+      role: 'owner',
+    });
   });
 
-  _socket.on('room-joined', ({ roomCode, viewerCount }) => {
+  _socket.on('room-joined', ({ roomCode, viewerCount, participants }) => {
     _roomCode    = roomCode;
     _isPresenter = false;
     isViewer     = true;
     _applyViewerMode();
     _updateCollabUI();
     _setParticipantCount(viewerCount);
+    _saveActiveRoom(roomCode, 'read');
+    if (participants) {
+      Object.entries(participants).forEach(([uid, p]) => {
+        _addParticipantToPanel({ uid, displayName: p.displayName || 'User', photoURL: p.photoURL, role: p.role });
+      });
+    }
   });
 
   _socket.on('room-error', ({ message }) => {
@@ -65,7 +78,7 @@ function collab_connect() {
     const banner = document.getElementById('collab-viewer-banner');
     if (banner) {
       const span = banner.querySelector('span');
-      if (span) span.textContent = '✏️ Drawing enabled — you can draw on the board';
+      if (span) span.textContent = '\u270F\uFE0F Drawing enabled \u2014 you can draw on the board';
     }
   });
 
@@ -78,8 +91,31 @@ function collab_connect() {
     const banner = document.getElementById('collab-viewer-banner');
     if (banner) {
       const span = banner.querySelector('span');
-      if (span) span.textContent = '👁 Viewing — you are in read-only mode';
+      if (span) span.textContent = '\uD83D\uDC41 Viewing \u2014 you are in read-only mode';
     }
+  });
+
+  _socket.on('participant-joined', ({ uid, displayName, photoURL, role, viewerCount }) => {
+    _setParticipantCount(viewerCount);
+    _addParticipantToPanel({ uid, displayName, photoURL, role });
+  });
+
+  _socket.on('permission-updated', ({ targetUid, role, all }) => {
+    if (all || targetUid === _socket.userId) {
+      if (role === 'write') {
+        // This is handled by write-granted
+      }
+    }
+    _refreshParticipantRoles({ targetUid, role, all });
+  });
+
+  _socket.on('access-revoked', () => {
+    alert('You have been removed from this session.');
+    collab_leave();
+  });
+
+  _socket.on('auth-error', ({ message }) => {
+    console.error('[Collab] Auth error:', message);
   });
 }
 
@@ -88,13 +124,28 @@ function collab_connect() {
 function createRoom() {
   collab_connect();
   const code = 'WB-' + Math.floor(1000 + Math.random() * 9000);
-  _socket.emit('create-room', code);
+  const user = firebase.auth().currentUser;
+  if (user && !user.isAnonymous) {
+    user.getIdToken().then(token => {
+      _socket.emit('authenticate', { token, roomCode: code, action: 'create' });
+    });
+  } else {
+    _socket.emit('create-room', code);
+  }
 }
 
 function joinRoom(roomCode) {
   if (!roomCode || !roomCode.trim()) return;
   collab_connect();
-  _socket.emit('join-room', roomCode.trim().toUpperCase());
+  const code = roomCode.trim().toUpperCase();
+  const user = firebase.auth().currentUser;
+  if (user && !user.isAnonymous) {
+    user.getIdToken().then(token => {
+      _socket.emit('authenticate', { token, roomCode: code, action: 'join' });
+    });
+  } else {
+    _socket.emit('join-room', code);
+  }
 }
 
 // ── Broadcasting (presenter only) ─────────────────────────────────
@@ -134,7 +185,46 @@ function _applyViewerMode() {
   // Show viewer banner
   const banner = document.getElementById('collab-viewer-banner');
   if (banner) { banner.style.display = 'flex'; }
+}
 
+// ── Participant panel ─────────────────────────────────────────────
+
+function _addParticipantToPanel(p) {
+  const container = document.getElementById('collab-participants-list');
+  if (!container) return;
+  container.style.display = '';
+  const safeId   = (p.uid || '').replace(/[^a-zA-Z0-9]/g, '_');
+  const existing = document.getElementById('collab-participant-' + safeId);
+  const initial  = (p.displayName || 'U')[0].toUpperCase();
+  const roleText = p.role === 'owner' ? 'Owner' : (p.role === 'write' ? 'Can edit' : 'View only');
+  const html = `
+    <div class="collab-participant" id="collab-participant-${safeId}">
+      <span class="collab-p-avatar">${initial}</span>
+      <span class="collab-p-name">${escapeHtml(p.displayName || 'User')}</span>
+      <span class="collab-p-role collab-role-${p.role}">${roleText}</span>
+    </div>`;
+  if (existing) existing.outerHTML = html;
+  else container.insertAdjacentHTML('beforeend', html);
+}
+
+function _refreshParticipantRoles({ targetUid, role, all }) {
+  if (all) {
+    document.querySelectorAll('.collab-participant .collab-p-role').forEach(el => {
+      if (!el.classList.contains('collab-role-owner')) {
+        const roleText = role === 'write' ? 'Can edit' : 'View only';
+        el.textContent = roleText;
+        el.className = 'collab-p-role collab-role-' + role;
+      }
+    });
+  } else if (targetUid) {
+    const safeId = targetUid.replace(/[^a-zA-Z0-9]/g, '_');
+    const el = document.querySelector('#collab-participant-' + safeId + ' .collab-p-role');
+    if (el && !el.classList.contains('collab-role-owner')) {
+      const roleText = role === 'write' ? 'Can edit' : 'View only';
+      el.textContent = roleText;
+      el.className = 'collab-p-role collab-role-' + role;
+    }
+  }
 }
 
 // ── UI helpers ────────────────────────────────────────────────────
@@ -152,7 +242,7 @@ function _showRoomCode(code) {
 
 function _setParticipantCount(count) {
   const el = document.getElementById('collab-participant-count');
-  if (el) el.textContent = `👥 ${count} connected`;
+  if (el) el.textContent = '\uD83D\uDC65 ' + count + ' connected';
 }
 
 function _updateCollabUI() {
@@ -197,6 +287,24 @@ function collab_toggleWriteAccess() {
   }
 }
 
+// ── Active room persistence ───────────────────────────────────────
+
+function _saveActiveRoom(roomCode, role) {
+  const user = firebase.auth().currentUser;
+  if (!user || user.isAnonymous || !_db) return;
+  _db.collection('users').doc(user.uid).set(
+    { preferences: { activeRoomCode: roomCode, activeRoomRole: role } },
+    { merge: true }
+  ).catch(() => {});
+}
+
 function collab_leave() {
+  const user = firebase.auth().currentUser;
+  if (user && !user.isAnonymous && _db) {
+    _db.collection('users').doc(user.uid).set(
+      { preferences: { activeRoomCode: null, activeRoomRole: null } },
+      { merge: true }
+    ).catch(() => {});
+  }
   location.reload();
 }
