@@ -24,12 +24,6 @@ const firebaseConfig = {
   measurementId: "G-86X3CPV1JV"
 };
 // ── Storage ───────────────────────────────────────────────────────
-// 'none'         — no persistence, no login UI
-// 'google-drive' — save/load from the user's Google Drive (appDataFolder)
-const STORAGE_PROVIDER = 'google-drive';
-
-// Required when STORAGE_PROVIDER === 'google-drive'
-// Create a project at https://console.cloud.google.com, enable the
-// Drive API and Google Identity Services, then add an OAuth 2.0
-// Web Client ID here (add your origin to Authorised JavaScript origins).
-const GOOGLE_CLIENT_ID = '1069683768873-d6koviq9r2q7cah0d542tnup1rohvg59.apps.googleusercontent.com';
+// 'firestore' — save/load from Firestore (requires Firebase Auth)
+// Sketches are stored in the 'sketches' Firestore collection.
+const STORAGE_PROVIDER = 'firestore';

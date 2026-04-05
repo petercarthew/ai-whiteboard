@@ -6,11 +6,6 @@ let _currentSketchName = 'Untitled';
 
 // ── Helpers ─────────────────────────────────────────────────────
 
-function providerLabel() {
-  if (STORAGE_PROVIDER === 'google-drive') return '☁ Google Drive';
-  return STORAGE_PROVIDER;
-}
-
 function setSaveStatus(msg) {
   const el = document.getElementById('save-status');
   if (el) el.textContent = msg;
@@ -38,30 +33,31 @@ function renderImageToCanvas(src) {
 // ── Save / load ──────────────────────────────────────────────────
 
 function scheduleSave() {
-  // Only auto-save sketches that already exist in storage.
-  // New sketches require an explicit Save so the user can name them.
-  if (!Auth.signedIn() || !_currentSketchId) return;
+  const user = firebase.auth().currentUser;
+  if (!user || user.isAnonymous || !_currentSketchId) return;
   setSaveStatus('unsaved');
   clearTimeout(_saveTimer);
   _saveTimer = setTimeout(doSave, 2000);
 }
 
 async function doSave() {
+  const user = firebase.auth().currentUser;
+  if (!user || user.isAnonymous) return;
   const btn = document.getElementById('save-btn');
   if (btn) btn.disabled = true;
-  setSaveStatus('saving…');
+  setSaveStatus('saving\u2026');
   try {
     const dataURL = canvas.toDataURL('image/png');
     if (_currentSketchId) {
-      await Storage.save(_currentSketchId, dataURL);
+      await SketchStorage.save(_currentSketchId, _currentSketchName, dataURL);
     } else {
       const input = prompt('Name this sketch:', _currentSketchName);
-      if (input === null) { setSaveStatus(''); return; } // user cancelled
+      if (input === null) { setSaveStatus(''); return; }
       const name   = input.trim() || 'Untitled';
-      const sketch = await Storage.create(name, dataURL);
+      const sketch = await SketchStorage.create(name, dataURL);
       _currentSketchId   = sketch.id;
-      _currentSketchName = name;
-      setSketchNameDisplay(name);
+      _currentSketchName = sketch.name;
+      setSketchNameDisplay(sketch.name);
     }
     setSaveStatus('saved');
     setTimeout(() => setSaveStatus(''), 2000);
@@ -73,15 +69,15 @@ async function doSave() {
   }
 }
 
-// Open a specific sketch by Drive file ID
+// Open a specific sketch by Firestore document ID
 async function openSketch(fileId, name) {
   if (_currentSketchId && _currentSketchId !== fileId) {
     clearTimeout(_saveTimer);
     await doSave();
   }
-  setSaveStatus('loading…');
+  setSaveStatus('loading\u2026');
   try {
-    const dataURL = await Storage.load(fileId);
+    const dataURL = await SketchStorage.load(fileId);
     if (dataURL) await renderImageToCanvas(dataURL);
     else ctx.clearRect(0, 0, canvas.width, canvas.height);
     _currentSketchId   = fileId;
@@ -97,16 +93,12 @@ async function openSketch(fileId, name) {
 
 // ── File management ──────────────────────────────────────────────
 
-function handleLogin()  { Auth.signIn(); }
+function handleLogin()  { openAuthModal(); }
 function handleSave()   { clearTimeout(_saveTimer); doSave(); }
 
 function handleLogout() {
   clearTimeout(_saveTimer);
-  Auth.signOut();
-  _currentSketchId   = null;
-  _currentSketchName = 'Untitled';
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  updateAuthUI(null);
+  firebase.auth().signOut();
 }
 
 async function newSketch() {
@@ -120,14 +112,15 @@ async function newSketch() {
 }
 
 async function renameCurrentSketch() {
-  if (!Auth.signedIn()) return;
+  const user = firebase.auth().currentUser;
+  if (!user || user.isAnonymous) return;
   const newName = prompt('Sketch name:', _currentSketchName);
   if (!newName || newName.trim() === _currentSketchName) return;
   const name = newName.trim();
   _currentSketchName = name;
   setSketchNameDisplay(name);
   if (_currentSketchId) {
-    try { await Storage.rename(_currentSketchId, name); }
+    try { await SketchStorage.rename(_currentSketchId, name); }
     catch (e) { console.error('[Storage] Rename failed:', e); }
   }
 }
@@ -136,9 +129,9 @@ async function renameCurrentSketch() {
 
 async function openFilesPanel() {
   document.getElementById('files-modal').style.display = 'flex';
-  document.getElementById('files-list').innerHTML = '<p class="files-msg">Loading…</p>';
+  document.getElementById('files-list').innerHTML = '<p class="files-msg">Loading\u2026</p>';
   try {
-    renderFilesList(await Storage.list());
+    renderFilesList(await SketchStorage.list());
   } catch (e) {
     document.getElementById('files-list').innerHTML = '<p class="files-msg">Failed to load sketches.</p>';
     console.error(e);
@@ -160,23 +153,23 @@ function renderFilesList(sketches) {
          data-id="${escapeHtml(s.id)}" data-name="${escapeHtml(s.name)}">
       <div class="sketch-info">
         <span class="sketch-item-name">${escapeHtml(s.name)}</span>
-        <span class="sketch-item-date">${relativeTime(s.modifiedTime)}</span>
+        <span class="sketch-item-date">${formatTimestamp(s.updatedAt)}</span>
       </div>
-      <button class="sketch-del-btn" data-action="delete" title="Delete">🗑</button>
+      <button class="sketch-del-btn" data-action="delete" title="Delete">\uD83D\uDDD1</button>
     </div>`).join('');
 }
 
 async function handleDeleteSketch(fileId, name) {
   if (!confirm(`Delete "${name}"?\nThis cannot be undone.`)) return;
   try {
-    await Storage.remove(fileId);
+    await SketchStorage.remove(fileId);
     if (fileId === _currentSketchId) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       _currentSketchId   = null;
       _currentSketchName = 'Untitled';
       setSketchNameDisplay('Untitled');
     }
-    renderFilesList(await Storage.list()); // refresh in-place
+    renderFilesList(await SketchStorage.list());
   } catch (e) {
     alert('Delete failed: ' + e.message);
   }
@@ -185,32 +178,55 @@ async function handleDeleteSketch(fileId, name) {
 // ── Auth UI ──────────────────────────────────────────────────────
 
 function updateAuthUI(user) {
+  const authArea = document.getElementById('auth-area');
   const loginBtn = document.getElementById('login-btn');
   const userInfo = document.getElementById('user-info');
-  const avatar   = document.getElementById('user-avatar');
+  const avatarImg     = document.getElementById('user-avatar');
+  const avatarInitial = document.getElementById('user-avatar-initial');
   const notice   = document.getElementById('auth-notice');
 
-  if (user) {
+  if (authArea) authArea.style.display = 'flex';
+  document.getElementById('auth-sep').style.display = '';
+
+  if (user && !user.isAnonymous) {
     loginBtn.style.display = 'none';
     userInfo.style.display = 'flex';
-    document.getElementById('user-name').textContent     = user.name || user.email || 'User';
-    document.getElementById('storage-label').textContent = providerLabel();
-    if (user.picture) { avatar.src = user.picture; avatar.style.display = ''; }
-    else avatar.style.display = 'none';
-    setSketchNameDisplay(_currentSketchName);
-    if (notice) {
-      notice.textContent = `Signed in as ${user.name || user.email || 'User'}. Your sketches are saved to Google Drive.`;
-      notice.className = 'auth-signed';
-      notice.style.display = 'block';
+    const displayName = user.displayName || user.email || 'User';
+    document.getElementById('user-name').textContent     = displayName;
+    document.getElementById('storage-label').textContent = '\u2601 Firestore';
+    if (user.photoURL) {
+      avatarImg.src = user.photoURL;
+      avatarImg.style.display = '';
+      if (avatarInitial) avatarInitial.style.display = 'none';
+    } else {
+      avatarImg.style.display = 'none';
+      if (avatarInitial) {
+        avatarInitial.textContent = (displayName[0] || 'U').toUpperCase();
+        avatarInitial.style.display = '';
+      }
     }
+    setSketchNameDisplay(_currentSketchName);
+    if (notice) { notice.textContent = ''; notice.style.display = 'none'; }
+    // Enable collaboration button
+    const collabBtn = document.getElementById('collab-btn');
+    if (collabBtn) { collabBtn.disabled = false; collabBtn.title = ''; collabBtn.style.opacity = ''; }
   } else {
     loginBtn.style.display = '';
     userInfo.style.display = 'none';
     setSaveStatus('');
+    _currentSketchId   = null;
+    _currentSketchName = 'Untitled';
     if (notice) {
-      notice.textContent = 'You are using the whiteboard anonymously. Your drawings will not be saved between sessions. Sign in with Google to save your work to Drive.';
-      notice.className = 'auth-anon';
+      notice.textContent = 'You are using the whiteboard anonymously. Sign in to save sketches and collaborate.';
+      notice.className   = 'auth-anon';
       notice.style.display = 'block';
+    }
+    // Disable collaboration button for signed-out users
+    const collabBtn = document.getElementById('collab-btn');
+    if (collabBtn) {
+      collabBtn.disabled = true;
+      collabBtn.title = 'Sign in to collaborate';
+      collabBtn.style.opacity = '0.4';
     }
   }
   resizeCanvas();

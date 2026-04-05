@@ -12,8 +12,6 @@
   <link rel="stylesheet" href="css/modals.css">
   <link rel="stylesheet" href="css/feedback-bar.css">
   <link rel="stylesheet" href="css/onboarding.css">
-  <!-- Google Identity Services — only used when STORAGE_PROVIDER !== 'none' -->
-  <script src="https://accounts.google.com/gsi/client" async></script>
 </head>
 <body>
 
@@ -81,7 +79,7 @@
   <!-- flex spacer pushes auth + clear to the right -->
   <div class="spacer"></div>
 
-  <!-- Auth area: hidden when STORAGE_PROVIDER === 'none' -->
+  <!-- Auth area -->
   <div id="auth-area" style="display:none">
     <button id="login-btn" class="tool-btn" onclick="handleLogin()">Sign in</button>
     <div id="user-info">
@@ -91,7 +89,8 @@
       <span id="save-status"></span>
       <div class="separator"></div>
       <span id="storage-label"></span>
-      <img id="user-avatar" width="26" height="26" alt="">
+      <span id="user-avatar-initial" class="user-avatar-initial" style="display:none"></span>
+      <img id="user-avatar" width="26" height="26" alt="" style="display:none">
       <span id="user-name"></span>
       <button id="logout-btn" class="tool-btn" onclick="handleLogout()">Sign out</button>
     </div>
@@ -361,6 +360,73 @@
   </div>
 </div>
 
+<!-- Auth Modal -->
+<div id="auth-modal" style="display:none">
+  <div id="auth-panel">
+    <button class="auth-close-btn" onclick="closeAuthModal()">&#x2715;</button>
+    <h3 id="auth-modal-title">Welcome</h3>
+    <div id="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('signin')">Sign In</button>
+      <button class="auth-tab" onclick="switchAuthTab('signup')">Create Account</button>
+    </div>
+
+    <!-- Sign In Tab -->
+    <div id="auth-signin-tab" class="auth-tab-content">
+      <div class="auth-field">
+        <label class="auth-label">Email</label>
+        <input type="email" id="signin-email" class="auth-input" placeholder="your@email.com" autocomplete="email">
+      </div>
+      <div class="auth-field">
+        <label class="auth-label">Password</label>
+        <div class="auth-pw-wrap">
+          <input type="password" id="signin-password" class="auth-input" placeholder="Password" autocomplete="current-password">
+          <button class="auth-pw-toggle" onclick="togglePasswordVisibility('signin-password', this)" type="button">Show</button>
+        </div>
+      </div>
+      <p id="auth-signin-error" class="auth-error"></p>
+      <button class="auth-submit-btn" onclick="handleEmailSignIn()">Sign In</button>
+      <button class="auth-forgot-link" onclick="handleForgotPassword()" type="button">Forgot password?</button>
+      <p id="auth-forgot-msg" class="auth-info-msg"></p>
+      <div class="auth-divider"><span>or</span></div>
+      <button class="auth-google-btn" onclick="handleGoogleSignIn()">
+        <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+        Continue with Google
+      </button>
+    </div>
+
+    <!-- Sign Up Tab -->
+    <div id="auth-signup-tab" class="auth-tab-content" style="display:none">
+      <div class="auth-field">
+        <label class="auth-label">Display name</label>
+        <input type="text" id="signup-name" class="auth-input" placeholder="Your name" autocomplete="name">
+      </div>
+      <div class="auth-field">
+        <label class="auth-label">Email</label>
+        <input type="email" id="signup-email" class="auth-input" placeholder="your@email.com" autocomplete="email">
+      </div>
+      <div class="auth-field">
+        <label class="auth-label">Password</label>
+        <div class="auth-pw-wrap">
+          <input type="password" id="signup-password" class="auth-input" placeholder="Min. 6 characters" autocomplete="new-password" oninput="updatePasswordStrength(this.value)">
+          <button class="auth-pw-toggle" onclick="togglePasswordVisibility('signup-password', this)" type="button">Show</button>
+        </div>
+        <div id="auth-pw-strength"></div>
+      </div>
+      <div class="auth-field">
+        <label class="auth-label">Confirm password</label>
+        <input type="password" id="signup-confirm" class="auth-input" placeholder="Repeat password" autocomplete="new-password">
+      </div>
+      <p id="auth-signup-error" class="auth-error"></p>
+      <button class="auth-submit-btn" onclick="handleEmailSignUp()">Create Account</button>
+      <div class="auth-divider"><span>or</span></div>
+      <button class="auth-google-btn" onclick="handleGoogleSignIn()">
+        <svg viewBox="0 0 24 24" width="18" height="18" xmlns="http://www.w3.org/2000/svg"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+        Continue with Google
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- Firebase compat SDK — must load before firebase.js -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -369,7 +435,9 @@
 <script src="llm.js"></script>
 <script src="firebase.js"></script>
 <script src="auth.js"></script>
+<script src="sketch-storage.js"></script>
 <script src="storage.js"></script>
+<script src="auth-modal.js"></script>
 <script src="js/utils.js"></script>
 <script src="js/presets.js"></script>
 <script src="js/canvas.js"></script>
