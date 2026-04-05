@@ -43,9 +43,24 @@ function getSharedDocData() { return _sharedDocData; }
     firebase.initializeApp(firebaseConfig);
     _db = firebase.firestore();
 
-    _authPromise = firebase.auth().signInAnonymously()
-      .then(cred => { console.log('[Firebase] Anonymous auth succeeded, uid:', cred.user.uid); return cred; })
-      .catch(e => console.warn('[Firebase] Anonymous auth failed:', e.message));
+    window._fbAuth = firebase.auth();
+    window._googleProvider = new firebase.auth.GoogleAuthProvider();
+    _googleProvider.addScope('email');
+    _googleProvider.addScope('profile');
+
+    _authPromise = new Promise(resolve => {
+      const unsub = firebase.auth().onAuthStateChanged(user => {
+        unsub();
+        if (user) {
+          console.log('[Firebase] Auth state: signed in as', user.uid, user.isAnonymous ? '(anonymous)' : user.email);
+          resolve(user);
+        } else {
+          firebase.auth().signInAnonymously()
+            .then(cred => { console.log('[Firebase] Anonymous auth succeeded, uid:', cred.user.uid); resolve(cred.user); })
+            .catch(e => { console.warn('[Firebase] Anonymous auth failed:', e.message); resolve(null); });
+        }
+      });
+    });
 
     // Load existing guidelines immediately — no need to wait for auth since
     // Firestore rules allow public reads. Auth is only required for writes.
