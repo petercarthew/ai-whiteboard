@@ -1,139 +1,221 @@
 # Project Report: AI-Powered Whiteboard Application
 
-**Date:** February 2026
+**Date:** April 2026
 **Project Type:** Final Year Project (FYP)
-**Technology Stack:** Vanilla HTML/CSS/JavaScript, Anthropic Claude API, Google Drive API
+**Technology Stack:** Vanilla HTML/CSS/JavaScript, Node.js/Express, Socket.io, Firebase (Auth + Firestore), Anthropic Claude API
 
 ---
 
 ## 1. Overview
 
-This project is a browser-based whiteboard application with an AI-assisted "Snap" feature that automatically converts rough, hand-drawn sketches into clean, professional vector graphics. It is built entirely as a client-side web application — no backend server is required — consisting of six files: `whiteboard.html`, `whiteboard.css`, `whiteboard.js`, `auth.js`, `storage.js`, and `config.js`.
+This project is a browser-based collaborative whiteboard application with an AI-assisted "Snap" feature that automatically converts rough, hand-drawn sketches into clean, professional vector graphics. The application has evolved from a purely client-side prototype into a full-stack system with a Node.js server handling API proxying, real-time collaboration via WebSockets, and server-side authentication.
 
-The core value proposition is speed and polish: a user can sketch something freehand on a digital canvas, press a single button, and receive a professionally cleaned-up version of their drawing in seconds, powered by a large multimodal AI model.
-
----
-
-## 2. Core Features
-
-### 2.1 Freehand Drawing Canvas
-
-The application presents a full-window HTML5 `<canvas>` element as its drawing surface. Users interact with it using either a mouse or touch input (supporting mobile and tablet devices). The canvas automatically resizes to fill the available browser window whenever the window dimensions change, preserving any existing drawing content during the resize.
-
-Two drawing tools are available:
-
-- **Pen** — draws black strokes with round line caps and joins, producing smooth continuous lines.
-- **Eraser** — paints white over the canvas to remove strokes, effectively undoing sections of a drawing.
-
-A brush size slider allows the stroke width to be adjusted from 1 to 60 pixels, giving the user control from fine detail lines to broad brush strokes. The current size value is displayed numerically beside the slider for precision.
-
-### 2.2 AI "Snap" Feature
-
-The signature feature of the application is the **Snap** button. When pressed, it:
-
-1. Exports the entire canvas as a base64-encoded PNG image.
-2. Sends that image, along with a detailed prompt, to the **Anthropic Messages API** using the `claude-opus-4-6` model — Anthropic's most capable model.
-3. Instructs the model to act as a vector graphics designer: interpreting the hand-drawn sketch and reproducing it as clean, well-structured SVG markup with straight lines, perfect geometric shapes, legible text, and a polished overall composition.
-4. Receives the raw SVG code from the model's response.
-5. Validates and sanitises the SVG (stripping any unexpected markdown formatting, checking for XML parse errors).
-6. Renders the SVG back onto the canvas, replacing the rough sketch with the cleaned-up version.
-
-During the API call, a loading overlay is shown on top of the canvas — a spinning animation with the message "Cleaning up your sketch…" — and the Snap button is disabled to prevent duplicate requests. If the API call fails for any reason (network error, invalid SVG returned, API key error), an alert is shown to the user with the error message.
-
-This feature makes the application particularly useful for creating diagrams, flowcharts, UI wireframes, or any other structured sketches where clean geometry matters.
-
-### 2.3 Google Authentication
-
-When the storage provider is enabled, the application displays an authentication area in the toolbar. Authentication is handled via **Google Identity Services (GIS)**, Google's modern OAuth 2.0 library for browser-based apps, loaded from Google's CDN.
-
-When a user clicks "Sign in", the GIS token client opens Google's OAuth consent screen and requests two OAuth scopes:
-
-- `drive.appdata` — permission to read and write files in the application's private folder on the user's Google Drive.
-- `userinfo.profile` — permission to read the user's name and profile picture.
-
-Once authorised, the application fetches the user's profile from the Google UserInfo endpoint and displays their name and avatar in the toolbar. A "Sign out" button revokes the access token and clears all local state, returning the app to an unauthenticated state and clearing the canvas.
-
-The authentication module is encapsulated as a self-contained `Auth` object (using a module pattern / IIFE), exposing `init`, `signIn`, `signOut`, `token`, `user`, and `signedIn` methods to the rest of the application.
-
-### 2.4 Cloud Storage via Google Drive
-
-Sketches are persisted to the user's **Google Drive** using the Drive v3 REST API, specifically the `appDataFolder` — a hidden folder that is private to the application and invisible to the user in the standard Drive UI. This keeps the user's Drive uncluttered while still providing reliable cloud storage.
-
-Each sketch is stored as a separate Drive file containing a JSON object with a version number and the canvas image encoded as a PNG data URL. Files are tagged with a custom `appProperties` key (`wbSketch: true`) so they can be efficiently queried without listing unrelated files.
-
-The storage layer supports the following operations:
-
-| Operation | Description |
-|-----------|-------------|
-| `list`    | Fetches all saved sketches, sorted newest-first, returning ID, name, and last-modified time. |
-| `create`  | Uploads a new sketch using a multipart upload request with metadata and image payload. |
-| `save`    | Overwrites the image data of an existing sketch using a media PATCH upload. |
-| `load`    | Downloads a sketch file and extracts its image data URL. |
-| `rename`  | Updates the Drive file's display name via a metadata PATCH request. |
-| `remove`  | Permanently deletes a sketch file from Drive. |
-
-The storage logic is implemented in a `DriveStorage` object and exposed through a `Storage` facade that checks the configured `STORAGE_PROVIDER` constant before dispatching. This design makes it straightforward to add alternative storage backends in the future (e.g., local storage, another cloud service).
-
-### 2.5 Sketch File Management
-
-When signed in, users have access to a file management panel accessible via the "Files" button in the toolbar. The panel is a modal overlay showing a scrollable list of all saved sketches with their names and relative timestamps ("just now", "5m ago", "3h ago", "2d ago").
-
-From the files panel, users can:
-
-- **Open** a sketch by clicking its name, which saves the current sketch first (if it has a Drive ID) before loading the selected one.
-- **Create** a new blank sketch with the "+ New" button.
-- **Delete** a sketch with the trash icon, after a confirmation prompt.
-
-The current open sketch's name is displayed in the toolbar and can be clicked to rename it inline (via a browser prompt). The application auto-saves the current sketch two seconds after the last drawing action, but only if the sketch already has a Drive file ID. New sketches require an explicit "Save" button press so the user can assign a name. Save status feedback ("unsaved", "saving…", "saved", "save failed") is shown in small text beside the Save button.
+The core value proposition remains unchanged: a user sketches something freehand on a digital canvas, presses a single button, and receives a professionally cleaned-up SVG version of their drawing in seconds, powered by Anthropic's Claude multimodal model. The application now additionally supports cloud persistence of sketches, multi-user collaboration sessions, and account-based preferences.
 
 ---
 
-## 3. Configuration
-
-All deployment-specific values are centralised in `config.js`:
-
-- **`ANTHROPIC_API_KEY`** — the API key used to authenticate calls to the Anthropic Claude API.
-- **`STORAGE_PROVIDER`** — controls whether cloud storage is active. Set to `'google-drive'` to enable Drive integration, or `'none'` to run the app in a purely local, session-only mode with no login UI shown.
-- **`GOOGLE_CLIENT_ID`** — the OAuth 2.0 client ID from Google Cloud Console, required for Drive integration.
-
----
-
-## 4. Architecture
-
-The application follows a straightforward, file-per-concern architecture with no build toolchain, bundler, or framework:
+## 2. System Architecture
 
 ```
-whiteboard.html   — Application shell, toolbar markup, canvas element, modal HTML
-whiteboard.css    — All visual styling: toolbar, buttons, canvas, modal, overlays
-config.js         — API keys and provider configuration
-auth.js           — Google OAuth module (Auth object)
-storage.js        — Drive API module (DriveStorage + Storage facade)
-whiteboard.js     — Drawing logic, Snap feature, save/load orchestration, UI wiring
+Browser (client)
+  ├── Firebase Auth   → email/password + Google OAuth, anonymous fallback
+  ├── Firestore       → sketch storage, user preferences, style learning
+  └── Socket.io       → real-time collaboration strokes and room events
+          │
+          ▼
+  Node.js Server
+  ├── Express         → serves static client files, hosts /api/snap
+  ├── POST /api/snap  → verifies Firebase ID token; proxies canvas PNG
+  │                     to Anthropic Claude API; returns SVG
+  └── Socket.io       → manages in-memory collaboration rooms,
+                        role-based write permissions
+          │
+          ▼
+  Anthropic Claude API  →  returns clean SVG from sketch image
 ```
 
-Scripts are loaded in dependency order at the bottom of the HTML body: `config.js` first (so constants are available globally), then `auth.js`, then `storage.js`, then `whiteboard.js`. The latter three all rely on values defined by their predecessors.
-
-The entire codebase is client-side JavaScript with no server component. API calls to both Anthropic and Google are made directly from the browser. The Anthropic API call includes the `anthropic-dangerous-direct-browser-access: true` header, which is required when calling the Anthropic API from a browser environment (as opposed to a server).
+The client files (HTML, CSS, JS) are served statically by the Express server. All API keys are held server-side; no secret credentials reach the browser.
 
 ---
 
-## 5. User Workflow
+## 3. Core Features
 
-A typical session with storage enabled proceeds as follows:
+### 3.1 Freehand Drawing Canvas
 
-1. The user opens the HTML file in a browser.
-2. They click "Sign in" and complete Google's OAuth consent flow.
-3. The application automatically loads the most recently modified sketch from Drive.
-4. The user draws on the canvas using the pen tool, adjusting brush size as needed.
-5. When satisfied, they press "Snap" to have Claude redraw the sketch as clean SVG.
-6. They click "Save" (or wait for auto-save) to persist the result to Drive.
-7. They can open the Files panel to switch between sketches, create new ones, or delete old ones.
-8. Clicking "Sign out" revokes the session and clears the canvas.
+A full-window HTML5 `<canvas>` element serves as the drawing surface, supporting mouse and touch input. The canvas automatically resizes to fill the available space, preserving drawing content. Two tools are available: **Pen** (black strokes with round caps and joins) and **Eraser** (paints white to remove strokes). A brush-size slider ranges from 1 to 20 pixels. An undo/redo stack (50 steps, Ctrl+Z / Ctrl+Shift+Z) is maintained in memory.
 
-Without storage configured (`STORAGE_PROVIDER = 'none'`), the login UI is hidden entirely and the application functions as a simple local drawing tool with the Snap feature available — drawings are not persisted between sessions.
+### 3.2 AI "Snap" Feature
+
+The signature feature of the application. When the user presses **Snap**:
+
+1. The canvas is exported as a base64 PNG.
+2. The PNG plus a system prompt (configurable via preset) are sent as a POST request to `/api/snap` on the Node.js server, with a Firebase ID token in the `Authorization: Bearer` header.
+3. The server verifies the token, then forwards the request to the Anthropic Messages API using `claude-opus-4-6`.
+4. Claude interprets the sketch and returns clean, well-structured SVG markup.
+5. The SVG is validated, sanitised, and rendered back onto the canvas.
+
+A loading overlay is shown during the API call. The model retains a conversation history of six exchanges, so users can follow up with corrections ("make the arrows thicker", "add a label here") without re-explaining the drawing.
+
+### 3.3 Domain Presets and Style Learning
+
+Six built-in presets configure the system prompt for different domains: Mathematics, Chemistry, Physics, Biology, Computer Science, and General. Users can also write a fully custom prompt.
+
+The **style learning** system logs correction instructions to a `styleInstructions` Firestore collection. Before each Snap, the system queries these stored instructions and injects them into the prompt, so the model learns a user's stylistic preferences over time. Users can opt in to contributing their instructions to a shared pool so others benefit from accumulated feedback.
+
+### 3.4 Firebase Authentication
+
+Authentication is handled by the Firebase Auth SDK, replacing an earlier Google Identity Services (GIS) implementation. Two sign-in methods are supported:
+
+- **Email / password** — account creation with a password strength indicator, and a "forgot password" flow that sends a Firebase reset email.
+- **Google OAuth** — via `firebase.auth().signInWithPopup(googleProvider)`.
+
+Anonymous sign-in is used as a silent fallback when no account exists, so the style-learning feature (which only requires Firestore writes, not user identity) continues to function for unauthenticated visitors.
+
+The `onAuthStateChanged` listener drives all UI updates. When a real (non-anonymous) user signs in, the application loads their sketch list and preferences from Firestore. Firebase ID tokens are attached as `Authorization: Bearer` headers on all `/api/snap` requests and verified server-side by Firebase Admin SDK.
+
+### 3.5 Firestore Sketch Storage
+
+Sketches are stored as documents in a `sketches` Firestore collection, replacing an earlier Google Drive implementation. Each document contains: `ownerId`, `ownerName`, `name`, `canvasDataUrl` (PNG as a data URL), `createdAt`, `updatedAt`, `collaborators` (array of UIDs with access), and `collaboratorRoles` (map of UID → role).
+
+The `SketchStorage` module exposes `list`, `create`, `save`, `load`, `rename`, and `remove`. The `list` operation runs two parallel Firestore queries (owned documents + documents where the current UID appears in `collaborators`) and merges the results client-side, sorted by `updatedAt` descending. This avoids the need for a composite Firestore index.
+
+Auto-save triggers 2 seconds after the last drawing stroke when signed in with an existing sketch ID. New sketches prompt the user for a name on first explicit save.
+
+### 3.6 User Preferences Persistence
+
+When a signed-in user changes a preference (active preset, learning strategy, LLM config, contribute-to-shared toggle), that preference is debounce-saved to `users/{uid}.preferences` in Firestore. On next sign-in from any device, the preferences are loaded and applied before the UI is shown.
+
+### 3.7 Real-Time Collaboration
+
+Collaboration is built on Socket.io with an in-memory room map on the server. Each room tracks participant UIDs, display names, socket IDs, and roles (`owner` / `write` / `read`).
+
+**Session lifecycle:**
+
+1. Owner clicks **Start session**. The client emits an `authenticate` event containing a Firebase ID token. The server verifies the token, creates a room with a random 7-character code (e.g. `WB-A3F9`), and assigns the user the `owner` role.
+2. A viewer enters the code and clicks **Join**. The server verifies their token, adds them to the room as a `read` participant, and broadcasts an updated participant list.
+3. All drawing strokes are broadcast as `stroke` events to all room members in real time.
+4. The owner can toggle write access for all viewers via **Allow drawing** / **Revoke drawing**. The server updates all `read` roles to `write` (or back) and emits `write-granted` / `write-revoked` to affected sockets.
+5. The active room code is persisted to Firestore preferences so it can be restored on page refresh.
+
+Strokes received from remote participants are rendered directly onto the canvas. The first remote stroke clears any placeholder text that may be visible on a fresh canvas.
+
+### 3.8 Firestore Security Rules
+
+Firestore security rules enforce data isolation:
+
+- `users/{uid}` — readable and writable only by the matching authenticated user.
+- `sketches/{id}` — owner has full control; users listed in `collaborators` can read and update canvas data.
+- `rooms/{code}` — any authenticated user can create a room; participants (listed in the document) can read and update it.
+- Style learning collections (`styleInstructions`, `snapFeedback`, `styleGuidelines`) — authenticated users can read shared guidelines and write their own feedback.
 
 ---
 
-## 6. Summary
+## 4. Responsive Toolbar Design
 
-This project demonstrates a practical integration of a large multimodal AI model (Claude claude-opus-4-6) into a real-world productivity tool. By combining a lightweight browser-based drawing canvas with AI-powered vector conversion and cloud-based persistence via Google Drive, it delivers a focused, useful application: the ability to rapidly produce clean diagrams and graphics from rough freehand sketches, with sketches saved and accessible from any device. The architecture is intentionally simple — no server, no framework, no build step — making it easy to understand, deploy, and extend.
+The toolbar was redesigned to work cleanly at all viewport widths from 320 px upward, using a priority-based collapse strategy.
+
+**Structural approach:**
+- The toolbar is locked to a single row (`height: 52px; flex-wrap: nowrap; overflow: hidden`). It never wraps or scrolls horizontally.
+- Contents are split into `#toolbar-tools` (left, `flex: 1`) and `#toolbar-auth` (right, `margin-left: auto`).
+- Dropdown panels (`#more-panel`, `#collab-panel`) use `position: fixed` with JavaScript-calculated coordinates so they overlay the canvas and cannot be clipped by the toolbar's `overflow: hidden` context.
+
+**Priority tiers:**
+
+| Tier | Elements | Rule |
+|------|----------|------|
+| T1 — always visible | Pen, Eraser, Snap, More, avatar | Always in toolbar |
+| T2 — medium width | Undo, Redo, Size slider, Collaborate, Files, Save | Hidden below 700 px via `.tb-t2 { display: none !important }` |
+| T3 — menu only | Sketch name, Account, Storage, Clear | Always in More menu |
+
+**More menu:**
+The "More" button opens a dropdown containing all T3 items at all times, plus T2 proxy controls (Undo/Redo buttons, Size slider, Collaborate, Files, Save) that become visible below 700 px via `.more-t2-section { display: block }`. This ensures every feature remains accessible at any screen width.
+
+**CSS implementation:**
+- Custom properties: `--toolbar-height: 52px`, `--bp-medium: 900px`, `--bp-small: 700px`.
+- Responsive rules live in `whiteboard.css`; base layout rules live in `css/toolbar.css`.
+- No JavaScript is used to manage breakpoint behaviour.
+
+---
+
+## 5. File Structure
+
+```
+├── server/
+│   ├── index.js              # Express + Socket.io server
+│   ├── routes/snap.js        # /api/snap endpoint
+│   └── middleware/auth.js    # Firebase Admin token verification
+│
+├── client/
+│   ├── whiteboard.html       # Application shell and toolbar markup
+│   ├── whiteboard.css        # Global styles, responsive toolbar
+│   ├── css/                  # Modular CSS (toolbar, auth, canvas, modals…)
+│   ├── js/
+│   │   ├── canvas.js         # Drawing logic and remote stroke rendering
+│   │   ├── auth-ui.js        # Save/load, file management, auth UI
+│   │   └── init.js           # App wiring, preferences, toolbar helpers
+│   ├── firebase.js           # Firebase SDK init and style-learning helpers
+│   ├── auth.js               # Firebase Auth wrapper
+│   ├── auth-modal.js         # Auth modal logic
+│   ├── sketch-storage.js     # Firestore sketch CRUD
+│   ├── storage.js            # Style guidelines helpers
+│   ├── collaboration.js      # Socket.io client and room management
+│   └── llm.js                # /api/snap client call
+│
+├── firestore.rules           # Firestore security rules
+├── .env.example              # Server environment template
+├── package.json
+└── CHANGES.md                # Detailed session change log
+```
+
+---
+
+## 6. Configuration
+
+**Client** (`client/config.js`, gitignored):
+```js
+const firebaseConfig = { apiKey, authDomain, projectId, … };
+```
+
+**Server** (`.env`, gitignored):
+```
+ANTHROPIC_API_KEY=sk-ant-...
+FIREBASE_PROJECT_ID=...
+FIREBASE_CLIENT_EMAIL=...
+FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n..."
+PORT=3000
+```
+
+---
+
+## 7. Security
+
+- The Anthropic API key is held server-side only — never sent to the browser.
+- Every `/api/snap` request requires a valid Firebase ID token, verified by Firebase Admin SDK.
+- `client/config.js` and `.env` are excluded from version control via `.gitignore`.
+- Firestore security rules enforce per-user data isolation; they must be published via the Firebase Console before production use.
+
+---
+
+## 8. User Workflow
+
+1. Open the application in a browser (`http://localhost:3000`).
+2. Click **Sign in** in the toolbar and authenticate (email/password or Google).
+3. The most recent sketch is loaded automatically from Firestore.
+4. Draw on the canvas with the Pen tool, adjust brush size as needed.
+5. Press **Snap** to have Claude redraw the sketch as clean SVG.
+6. The sketch auto-saves after 2 seconds of inactivity, or click **Save** explicitly.
+7. Use the **More** menu for prompt settings, learning options, feedback, and account management.
+8. Click **Collaborate** to start a session and share the room code with others.
+9. Sign out via More → Sign out.
+
+---
+
+## 9. Summary
+
+This project demonstrates a practical integration of a large multimodal AI model into a real-world collaborative productivity tool. The application has evolved through several major architectural phases:
+
+- **v1** — Single-file client-side app with direct browser-to-API calls.
+- **v2** — Modular client with Google Drive storage and Google Auth.
+- **v3** — Full-stack application: Node.js server, Firebase Auth, Firestore storage, Socket.io collaboration, and a fully responsive toolbar that adapts cleanly from 320 px to desktop widths.
+
+The result is a focused, usable tool: sketch anything freehand, press Snap, and receive a clean diagram — with your work saved to the cloud, shareable in real time, and accessible from any device.
