@@ -16,114 +16,208 @@
 <body>
 
 <div id="toolbar">
+
+  <!-- ── Drawing tools ── -->
   <div id="toolbar-tools">
-  <button class="tool-btn active" id="pen-btn" onclick="setTool('pen')">Pen</button>
-  <button class="tool-btn" id="eraser-btn" onclick="setTool('eraser')">Eraser</button>
 
-  <div class="separator"></div>
+    <!-- T1: always visible -->
+    <button class="tool-btn active" id="pen-btn" onclick="setTool('pen')">Pen</button>
+    <button class="tool-btn" id="eraser-btn" onclick="setTool('eraser')">Eraser</button>
 
-  <button class="tool-btn" id="undo-btn" onclick="undo()" disabled>Undo</button>
-  <button class="tool-btn" id="redo-btn" onclick="redo()" disabled>Redo</button>
+    <!-- T2: hidden below 700 px -->
+    <div class="separator tb-t2"></div>
+    <button class="tool-btn tb-t2" id="undo-btn" onclick="undo()" disabled>Undo</button>
+    <button class="tool-btn tb-t2" id="redo-btn" onclick="redo()" disabled>Redo</button>
+    <div class="separator tb-t2"></div>
+    <label class="tb-t2 tb-size-label">
+      Size
+      <input type="range" id="size-slider" min="1" max="20" value="4" oninput="updateSize(this.value)">
+      <span id="size-display">4</span>
+    </label>
 
-  <div class="separator"></div>
+    <div class="separator"></div>
 
-  <label>
-    Size:
-    <input type="range" id="size-slider" min="1" max="20" value="4" oninput="updateSize(this.value)">
-    <span id="size-display">4</span>
-  </label>
-
-  <div class="separator"></div>
-
-  <div id="snap-btn-wrap">
-    <button id="snap-btn" onclick="snapDrawing()">Snap</button>
-    <span id="snap-progress-msg"></span>
-  </div>
-
-  <div class="separator"></div>
-
-  <!-- Secondary tools collapsed into a single ⋯ dropdown -->
-  <div id="more-wrap">
-    <button id="more-btn" class="tool-btn" onclick="toggleMorePanel()" title="Prompt, feedback, and more">
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" style="vertical-align:middle;margin-right:4px">
-        <circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/>
-      </svg>More
-    </button>
-    <div id="more-panel" style="display:none">
-      <div class="more-row">
-        <span id="mode-label" class="more-mode-label">Mode: General</span>
-      </div>
-      <div class="more-row">
-        <button id="prompt-btn" class="more-action-btn" onclick="openPromptModal(); closeMorePanel()">Prompt / Mode settings</button>
-      </div>
-      <div class="more-divider"></div>
-      <div class="more-row">
-        <span id="guidelines-label" class="guidelines-label-inactive more-guidelines"
-              title="Click to open learning settings"
-              onclick="openModalToLearning(); closeMorePanel()">Learning: off</span>
-      </div>
-      <div class="more-divider"></div>
-      <div class="more-row more-row-space">
-        <span id="feedback-indicator" class="feedback-indicator"
-              title="Ratings this session"></span>
-        <button id="feedback-btn" class="more-action-btn" onclick="openFeedbackPanel(); closeMorePanel()">Feedback history</button>
-      </div>
-      <div class="more-divider"></div>
-      <div class="more-row">
-        <button id="show-guide-btn" class="more-action-btn" onclick="openOnboarding(); closeMorePanel()">Show guide</button>
-      </div>
+    <!-- T1: always visible -->
+    <div id="snap-btn-wrap">
+      <button id="snap-btn" onclick="snapDrawing()">Snap</button>
+      <span id="snap-progress-msg"></span>
     </div>
-  </div>
 
-  <div class="separator"></div>
-  <div id="collab-wrap">
-    <button id="collab-btn" onclick="toggleCollabPanel()">Collaborate</button>
-    <div id="collab-panel" style="display:none">
-      <div id="collab-options">
-        <div class="collab-option-row">
-          <button class="collab-action-btn" onclick="createRoom()">Start session</button>
-          <span class="collab-or">or</span>
-          <input type="text" id="collab-join-input" placeholder="Room code e.g. WB-1234" maxlength="7">
-          <button class="collab-action-btn" onclick="collab_joinSubmit()">Join</button>
-          <span id="collab-join-error" style="display:none" class="collab-error"></span>
+    <div class="separator"></div>
+
+    <!-- T1: More dropdown — always visible -->
+    <div id="more-wrap">
+      <button id="more-btn" class="tool-btn" onclick="toggleMorePanel()" title="More options">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="currentColor"
+             style="vertical-align:middle;margin-right:3px;flex-shrink:0">
+          <circle cx="2.5" cy="7.5" r="1.5"/>
+          <circle cx="7.5" cy="7.5" r="1.5"/>
+          <circle cx="12.5" cy="7.5" r="1.5"/>
+        </svg>More<span id="collab-active-dot" class="collab-active-dot"></span>
+      </button>
+
+      <div id="more-panel" style="display:none">
+
+        <!-- Group 0: Prompt / Learning / Feedback — always -->
+        <div class="more-row">
+          <span id="mode-label" class="more-mode-label">Mode: General</span>
         </div>
-      </div>
-      <div id="collab-active-section" style="display:none">
-        <span class="collab-code-label">Room:</span>
-        <span id="collab-room-code-display" class="collab-code"></span>
-        <button id="collab-copy-btn" class="collab-action-btn" onclick="collab_copyCode()">Copy code</button>
-        <button id="collab-write-btn" class="collab-action-btn" onclick="collab_toggleWriteAccess()" title="Allow viewers to draw on the board">Allow drawing</button>
-      </div>
-      <div id="collab-participants-list" class="collab-participants" style="display:none"></div>
-      <span id="collab-participant-count" class="collab-count"></span>
-      <button class="collab-leave-btn" onclick="collab_leave()">Leave</button>
-    </div>
-  </div>
-  </div><!-- end #toolbar-tools -->
+        <div class="more-row">
+          <button id="prompt-btn" class="more-action-btn"
+                  onclick="openPromptModal(); closeMorePanel()">Prompt / Mode settings</button>
+        </div>
+        <div class="more-divider"></div>
+        <div class="more-row">
+          <span id="guidelines-label" class="guidelines-label-inactive more-guidelines"
+                title="Click to open learning settings"
+                onclick="openModalToLearning(); closeMorePanel()">Learning: off</span>
+        </div>
+        <div class="more-divider"></div>
+        <div class="more-row more-row-space">
+          <span id="feedback-indicator" class="feedback-indicator"
+                title="Ratings this session"></span>
+          <button id="feedback-btn" class="more-action-btn"
+                  onclick="openFeedbackPanel(); closeMorePanel()">Feedback history</button>
+        </div>
+        <div class="more-divider"></div>
+        <div class="more-row">
+          <button id="show-guide-btn" class="more-action-btn"
+                  onclick="openOnboarding(); closeMorePanel()">Show guide</button>
+        </div>
 
-  <!-- Auth/status group stays right -->
+        <!-- Group 1: Edit tools — T2 proxy, visible only below 700 px -->
+        <div class="more-t2-section">
+          <div class="more-divider"></div>
+          <div class="more-row more-row-space">
+            <span class="more-label">Edit</span>
+            <span class="more-inline-pair">
+              <button class="more-inline-btn" onclick="undo()">↩ Undo</button>
+              <button class="more-inline-btn" onclick="redo()">↪ Redo</button>
+            </span>
+          </div>
+          <div class="more-row more-row-space">
+            <span class="more-label">Size</span>
+            <span class="more-slider-wrap">
+              <input type="range" min="1" max="20" value="4" id="more-size-slider"
+                oninput="updateSize(this.value);document.getElementById('size-slider').value=this.value;document.getElementById('size-display').textContent=this.value">
+              <span id="more-size-display">4</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Group 2: Session — T2 proxy, visible only below 700 px -->
+        <div class="more-t2-section">
+          <div class="more-divider"></div>
+          <div class="more-row">
+            <button class="more-action-btn more-collab-text"
+                    onclick="openCollabFromMenu()">Collaborate</button>
+          </div>
+          <div class="more-row">
+            <button class="more-action-btn"
+                    onclick="openFilesPanel(); closeMorePanel()">Files</button>
+          </div>
+          <div class="more-row more-row-space">
+            <button class="more-action-btn"
+                    onclick="handleSave(); closeMorePanel()">Save</button>
+            <span id="more-save-status" class="more-save-status"></span>
+          </div>
+        </div>
+
+        <!-- Group 3: Sketch name — always -->
+        <div class="more-divider"></div>
+        <div class="more-row more-row-space">
+          <span class="more-label">Sketch</span>
+          <button class="more-action-btn more-sketch-rename" id="more-sketch-name"
+                  onclick="renameCurrentSketch()">Untitled ✏</button>
+        </div>
+
+        <!-- Group 4: Account — always -->
+        <div class="more-divider"></div>
+        <div class="more-row more-row-space" id="more-signed-in-row">
+          <span class="more-label">Signed in as</span>
+          <span id="user-name" class="more-user-val"></span>
+        </div>
+        <div class="more-row" id="more-signed-out-row" style="display:none">
+          <button class="more-action-btn"
+                  onclick="handleLogin(); closeMorePanel()">Sign in…</button>
+        </div>
+        <div class="more-row" id="more-signout-row">
+          <button class="more-action-btn"
+                  onclick="handleLogout(); closeMorePanel()">Sign out</button>
+        </div>
+
+        <!-- Group 5: Storage / canvas — always -->
+        <div class="more-divider"></div>
+        <div class="more-row more-row-space">
+          <span class="more-label">Storage</span>
+          <span id="storage-label" class="more-user-val"></span>
+        </div>
+        <div class="more-row">
+          <button id="clear-btn" class="more-action-btn more-clear-btn"
+                  onclick="clearCanvas()">Clear canvas</button>
+        </div>
+
+      </div><!-- /#more-panel -->
+    </div><!-- /#more-wrap -->
+
+    <!-- T2: Collaborate — hidden below 700 px -->
+    <div class="separator tb-t2"></div>
+    <div id="collab-wrap" class="tb-t2">
+      <button id="collab-btn" onclick="toggleCollabPanel()">Collaborate</button>
+      <div id="collab-panel" style="display:none">
+        <div id="collab-options">
+          <div class="collab-option-row">
+            <button class="collab-action-btn" onclick="createRoom()">Start session</button>
+            <span class="collab-or">or</span>
+            <input type="text" id="collab-join-input" placeholder="Room code e.g. WB-1234" maxlength="7">
+            <button class="collab-action-btn" onclick="collab_joinSubmit()">Join</button>
+            <span id="collab-join-error" style="display:none" class="collab-error"></span>
+          </div>
+        </div>
+        <div id="collab-active-section" style="display:none">
+          <span class="collab-code-label">Room:</span>
+          <span id="collab-room-code-display" class="collab-code"></span>
+          <button id="collab-copy-btn" class="collab-action-btn" onclick="collab_copyCode()">Copy code</button>
+          <button id="collab-write-btn" class="collab-action-btn"
+                  onclick="collab_toggleWriteAccess()"
+                  title="Allow viewers to draw on the board">Allow drawing</button>
+        </div>
+        <div id="collab-participants-list" class="collab-participants" style="display:none"></div>
+        <span id="collab-participant-count" class="collab-count"></span>
+        <button class="collab-leave-btn" onclick="collab_leave()">Leave</button>
+      </div>
+    </div>
+
+  </div><!-- /#toolbar-tools -->
+
+  <!-- ── Auth / status (right side) ── -->
   <div id="toolbar-auth">
-  <div id="auth-area" style="display:none">
-    <button id="login-btn" class="tool-btn" onclick="handleLogin()">Sign in</button>
-    <div id="user-info">
-      <button id="files-btn" onclick="openFilesPanel()">Files</button>
-      <span id="sketch-name-display" title="Click to rename" onclick="renameCurrentSketch()">Untitled</span>
-      <button id="save-btn" onclick="handleSave()">Save</button>
-      <span id="save-status"></span>
-      <div class="separator"></div>
-      <span id="storage-label"></span>
-      <span id="user-avatar-initial" class="user-avatar-initial" style="display:none"></span>
-      <img id="user-avatar" width="26" height="26" alt="" style="display:none">
-      <span id="user-name"></span>
-      <button id="logout-btn" class="tool-btn" onclick="handleLogout()">Sign out</button>
+    <div id="auth-area" style="display:none">
+
+      <!-- Not signed in -->
+      <button id="login-btn" class="tool-btn" onclick="handleLogin()">Sign in</button>
+
+      <!-- Signed in -->
+      <div id="user-info">
+        <!-- T2: hidden below 700 px -->
+        <button id="files-btn" class="tool-btn tb-t2" onclick="openFilesPanel()">Files</button>
+        <button id="save-btn" class="tool-btn tb-t2" onclick="handleSave()">Save</button>
+        <span id="save-status" class="tb-t2"></span>
+        <!-- T1: compact sketch label — always shown -->
+        <span id="sketch-name-display" class="toolbar-sketch-name"
+              title="Open More menu to rename"
+              onclick="toggleMorePanel()">Untitled</span>
+        <!-- T1: avatar — always shown -->
+        <span id="user-avatar-initial" class="user-avatar-initial" style="display:none"></span>
+        <img id="user-avatar" width="26" height="26" alt="" style="display:none">
+      </div>
+
     </div>
-  </div>
+    <!-- kept in DOM so auth-ui.js does not throw; always hidden by CSS -->
+    <div class="separator" id="auth-sep" style="display:none"></div>
+  </div><!-- /#toolbar-auth -->
 
-  <div class="separator" id="auth-sep" style="display:none"></div>
-
-  <button id="clear-btn" onclick="clearCanvas()">Clear</button>
-  </div><!-- end #toolbar-auth -->
-</div>
+</div><!-- /#toolbar -->
 
 <!-- Files modal -->
 <div id="files-modal">
