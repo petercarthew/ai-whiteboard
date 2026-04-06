@@ -176,16 +176,14 @@ input[type="range"] { width: 90px; cursor: pointer; }
 }
 
 #more-panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
+  position: fixed;
   background: #fff;
   border: 1px solid #ddd;
   border-radius: 10px;
   box-shadow: 0 4px 20px rgba(0,0,0,0.15);
   padding: 10px 0;
   min-width: 220px;
-  z-index: 50;
+  z-index: 200;
 }
 
 .more-row {

@@ -4,8 +4,16 @@
 
 function toggleMorePanel() {
   const panel = document.getElementById('more-panel');
+  const btn   = document.getElementById('more-btn');
   const open  = panel.style.display === 'none';
-  panel.style.display = open ? 'block' : 'none';
+  if (open) {
+    const rect = btn.getBoundingClientRect();
+    panel.style.top  = (rect.bottom + 8) + 'px';
+    panel.style.left = rect.left + 'px';
+    panel.style.display = 'block';
+  } else {
+    panel.style.display = 'none';
+  }
 }
 
 function closeMorePanel() {
