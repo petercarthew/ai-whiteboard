@@ -255,9 +255,17 @@ function _updateCollabUI() {
 
 function toggleCollabPanel() {
   const panel = document.getElementById('collab-panel');
+  const btn   = document.getElementById('collab-btn');
   if (!panel) return;
   const isOpen = panel.style.display !== 'none';
-  panel.style.display = isOpen ? 'none' : 'block';
+  if (isOpen) {
+    panel.style.display = 'none';
+  } else {
+    const rect = btn.getBoundingClientRect();
+    panel.style.top  = (rect.bottom + 8) + 'px';
+    panel.style.left = Math.min(rect.left, window.innerWidth - 360) + 'px';
+    panel.style.display = 'block';
+  }
 }
 
 function collab_copyCode() {

@@ -117,10 +117,15 @@ window.addEventListener('load', () => {
   document.getElementById('auth-area').style.display = 'flex';
   document.getElementById('auth-sep').style.display  = '';
 
-  // Close ⋯ more panel when clicking outside
+  // Close ⋯ more panel and collab panel when clicking outside
   document.addEventListener('click', e => {
-    const wrap = document.getElementById('more-wrap');
-    if (wrap && !wrap.contains(e.target)) closeMorePanel();
+    const moreWrap  = document.getElementById('more-wrap');
+    if (moreWrap && !moreWrap.contains(e.target)) closeMorePanel();
+    const collabWrap = document.getElementById('collab-wrap');
+    const collabPanel = document.getElementById('collab-panel');
+    if (collabPanel && collabWrap && !collabWrap.contains(e.target)) {
+      collabPanel.style.display = 'none';
+    }
   });
 
   // Close modal when clicking the backdrop

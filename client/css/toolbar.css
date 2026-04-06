@@ -2,14 +2,33 @@
 #toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 20px;
+  gap: 8px;
+  padding: 8px 16px;
   background: #fff;
   border-bottom: 1px solid #ddd;
   width: 100%;
+  box-sizing: border-box;
   box-shadow: 0 2px 6px rgba(0,0,0,0.1);
-  overflow-x: auto;
-  overflow-y: visible;
+  flex-wrap: wrap;
+}
+
+/* Drawing tools — fill available space, wrap on narrow screens */
+#toolbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* Auth/status — stays right, never wraps internally */
+#toolbar-auth {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .tool-btn {
@@ -94,7 +113,7 @@ input[type="range"] { width: 90px; cursor: pointer; }
   text-align: center;
 }
 
-.spacer { flex: 1; }
+.spacer { display: none; } /* replaced by margin-left:auto on #toolbar-auth */
 
 #clear-btn {
   padding: 7px 16px;
@@ -260,16 +279,15 @@ input[type="range"] { width: 90px; cursor: pointer; }
 #collab-btn:hover { background: #10b981; color: #fff; }
 
 #collab-panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
+  position: fixed;
   background: #fff;
   border: 1px solid #ddd;
   border-radius: 10px;
   box-shadow: 0 4px 20px rgba(0,0,0,0.15);
   padding: 14px 16px;
-  min-width: 380px;
-  z-index: 50;
+  min-width: 340px;
+  max-width: 95vw;
+  z-index: 200;
   white-space: nowrap;
 }
 

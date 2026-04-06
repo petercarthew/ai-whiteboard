@@ -16,6 +16,7 @@
 <body>
 
 <div id="toolbar">
+  <div id="toolbar-tools">
   <button class="tool-btn active" id="pen-btn" onclick="setTool('pen')">Pen</button>
   <button class="tool-btn" id="eraser-btn" onclick="setTool('eraser')">Eraser</button>
 
@@ -98,11 +99,10 @@
       <button class="collab-leave-btn" onclick="collab_leave()">Leave</button>
     </div>
   </div>
+  </div><!-- end #toolbar-tools -->
 
-  <!-- flex spacer pushes auth + clear to the right -->
-  <div class="spacer"></div>
-
-  <!-- Auth area -->
+  <!-- Auth/status group stays right -->
+  <div id="toolbar-auth">
   <div id="auth-area" style="display:none">
     <button id="login-btn" class="tool-btn" onclick="handleLogin()">Sign in</button>
     <div id="user-info">
@@ -122,6 +122,7 @@
   <div class="separator" id="auth-sep" style="display:none"></div>
 
   <button id="clear-btn" onclick="clearCanvas()">Clear</button>
+  </div><!-- end #toolbar-auth -->
 </div>
 
 <!-- Files modal -->
