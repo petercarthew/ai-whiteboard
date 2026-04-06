@@ -41,16 +41,34 @@
 
   <div class="separator"></div>
 
-  <button id="prompt-btn" onclick="openPromptModal()">Prompt</button>
-  <button id="feedback-btn" onclick="openFeedbackPanel()">Feedback</button>
-  <span id="mode-label">Mode: General</span>
-  <span id="guidelines-label" class="guidelines-label-inactive"
-        title="Shows the active style learning mode — click to open settings"
-        onclick="openModalToLearning()">Learning: off</span>
-  <span id="feedback-indicator" class="feedback-indicator"
-        title="Shows ratings submitted this session — click to view feedback history"
-        onclick="openFeedbackPanel()"></span>
-  <button id="show-guide-btn" onclick="openOnboarding()">Show guide</button>
+  <!-- Secondary tools collapsed into a single ⋯ dropdown -->
+  <div id="more-wrap">
+    <button id="more-btn" class="tool-btn" onclick="toggleMorePanel()" title="Prompt, feedback, and more">⋯</button>
+    <div id="more-panel" style="display:none">
+      <div class="more-row">
+        <span id="mode-label" class="more-mode-label">Mode: General</span>
+      </div>
+      <div class="more-row">
+        <button id="prompt-btn" class="more-action-btn" onclick="openPromptModal(); closeMorePanel()">Prompt / Mode settings</button>
+      </div>
+      <div class="more-divider"></div>
+      <div class="more-row">
+        <span id="guidelines-label" class="guidelines-label-inactive more-guidelines"
+              title="Click to open learning settings"
+              onclick="openModalToLearning(); closeMorePanel()">Learning: off</span>
+      </div>
+      <div class="more-divider"></div>
+      <div class="more-row more-row-space">
+        <span id="feedback-indicator" class="feedback-indicator"
+              title="Ratings this session"></span>
+        <button id="feedback-btn" class="more-action-btn" onclick="openFeedbackPanel(); closeMorePanel()">Feedback history</button>
+      </div>
+      <div class="more-divider"></div>
+      <div class="more-row">
+        <button id="show-guide-btn" class="more-action-btn" onclick="openOnboarding(); closeMorePanel()">Show guide</button>
+      </div>
+    </div>
+  </div>
 
   <div class="separator"></div>
   <div id="collab-wrap">

@@ -1,5 +1,18 @@
 // ── App-level wiring and initialisation ──────────────────────────
 
+// ── ⋯ More panel ─────────────────────────────────────────────────
+
+function toggleMorePanel() {
+  const panel = document.getElementById('more-panel');
+  const open  = panel.style.display === 'none';
+  panel.style.display = open ? 'block' : 'none';
+}
+
+function closeMorePanel() {
+  const panel = document.getElementById('more-panel');
+  if (panel) panel.style.display = 'none';
+}
+
 function newSession() {
   resetConversationHistory();
   const btn = document.getElementById('new-session-btn');
@@ -95,6 +108,12 @@ window.addEventListener('load', () => {
   // Auth is always shown (Firebase Auth replaces STORAGE_PROVIDER check)
   document.getElementById('auth-area').style.display = 'flex';
   document.getElementById('auth-sep').style.display  = '';
+
+  // Close ⋯ more panel when clicking outside
+  document.addEventListener('click', e => {
+    const wrap = document.getElementById('more-wrap');
+    if (wrap && !wrap.contains(e.target)) closeMorePanel();
+  });
 
   // Close modal when clicking the backdrop
   document.getElementById('files-modal').addEventListener('click', e => {

@@ -170,19 +170,64 @@ input[type="range"] { width: 90px; cursor: pointer; }
 }
 .feedback-indicator:empty { display: none; }
 
-/* ── Show guide button ── */
-#show-guide-btn {
-  padding: 5px 12px;
-  border: 1.5px solid #ccc;
-  border-radius: 6px;
-  background: #fff;
-  cursor: pointer;
-  font-size: 12px;
-  color: #666;
-  transition: all 0.15s;
-  white-space: nowrap;
+/* ── ⋯ More dropdown ── */
+#more-wrap {
+  position: relative;
 }
-#show-guide-btn:hover { border-color: #999; color: #333; }
+
+#more-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+  padding: 10px 0;
+  min-width: 220px;
+  z-index: 50;
+}
+
+.more-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+}
+
+.more-row-space {
+  justify-content: space-between;
+}
+
+.more-divider {
+  height: 1px;
+  background: #eee;
+  margin: 4px 0;
+}
+
+.more-action-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  color: #333;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+.more-action-btn:hover { color: #5b6af0; }
+
+.more-mode-label {
+  font-size: 12px;
+  color: #888;
+  font-weight: 500;
+}
+
+.more-guidelines {
+  font-size: 12px;
+  cursor: pointer;
+}
+
 
 #snap-btn.has-instruction::after {
   content: '';
